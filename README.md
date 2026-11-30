@@ -200,6 +200,9 @@ enter the code               -> POST /api/auth/uncc/confirm -> users.uncc_verifi
 5. There is no mail provider yet: `server/src/auth/mailer.ts` prints each email to the server
    console. Outside production the API also returns the code as `dev_code`, so the flow can be
    tested locally without reading logs.
+6. The badge itself is `client/assets/js/verified-badge.js`: a green "Verified" pill with a
+   pickaxe icon. On any page, `nameElement.after(verifiedBadge())` when `uncc_verified` is true,
+   or `showVerifiedBadge(nameElement, verified)` to add or remove it as the status changes.
 
 Sign-up rules: a valid email (stored lowercase), a username of 3 to 30 letters, numbers or
 underscores (unique ignoring case), and a password of 8 to 128 characters.
