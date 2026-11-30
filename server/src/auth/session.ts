@@ -13,6 +13,7 @@ export interface SessionUser {
   username: string;
   email: string;
   created_at: Date;
+  is_admin: boolean;
 }
 
 declare global {
@@ -93,7 +94,7 @@ export async function loadUser(req: Request, _res: Response, next: NextFunction)
     const user = await db
       .selectFrom('sessions as s')
       .innerJoin('users as u', 'u.user_id', 's.user_id')
-      .select(['u.user_id', 'u.username', 'u.email', 'u.created_at'])
+      .select(['u.user_id', 'u.username', 'u.email', 'u.created_at', 'u.is_admin'])
       .where('s.token_hash', '=', hashToken(token))
       .where('s.expires_at', '>', sql<Date>`now()`)
       .executeTakeFirst();
@@ -110,5 +111,23 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     res.status(401).json({ error: 'You need to log in first' });
     return;
   }
+  next();
+}
+
+export function requireAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.user) {
+    res.status(401).json({ error: 'You need to log in first' });
+    return;
+  }
+
+  if (!req.user.is_admin) {
+    res.status(403).json({ error: 'Administrator access required' });
+    return;
+  }
+
   next();
 }

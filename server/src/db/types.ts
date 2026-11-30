@@ -1,6 +1,7 @@
 
 import type { ColumnType, Generated } from 'kysely';
 
+
 export interface UsersTable {
   user_id: Generated<number>;
   username: string;
@@ -9,6 +10,7 @@ export interface UsersTable {
   created_at: ColumnType<Date, string | undefined, never>;
   profile_picture: ColumnType<string, string | undefined, string>;
   saved_courses: ColumnType<number[], number[] | undefined, number[]>;
+  is_admin: Generated<boolean>;
 }
 
 export interface SessionsTable {

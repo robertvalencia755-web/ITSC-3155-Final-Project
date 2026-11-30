@@ -14,18 +14,25 @@ async function renderHeader() {
         { label: "Catalogue", href: "/pages/catalogue.html" },
         { label: "About", href: "/pages/about.html" }
     ];
+    
+if (user) {
+    links.push({
+        label: "Profile",
+        href: "/pages/profile.html"
+    });
 
-    if (user) {
+    if (user.is_admin === true) {
         links.push({
-            label: "Profile",
-            href: "/pages/profile.html"
-        });
-    } else {
-        links.push({
-            label: "Log In",
-            href: "/pages/auth/logIn_page.html"
+            label: "Admin",
+            href: "/pages/admin.html"
         });
     }
+} else {
+    links.push({
+        label: "Log In",
+        href: "/pages/auth/logIn_page.html"
+    });
+}
 
     const logo = document.createElement("a");
     logo.href = "/";
