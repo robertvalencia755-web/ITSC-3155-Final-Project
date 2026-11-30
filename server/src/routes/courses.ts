@@ -49,9 +49,11 @@ router.get('/', async (req, res) => {
         ])
       );
     }
+
     if (departmentId) {
       query = query.where('c.department_id', '=', departmentId);
     }
+
     if (professorId) {
       query = query.where((eb) =>
         eb.exists(
@@ -67,17 +69,109 @@ router.get('/', async (req, res) => {
     res.json(await query.execute());
   } catch (error) {
     console.error('Failed to fetch courses:', error);
-    res.status(500).json({
-      error: 'Failed to fetch courses',
+    res.status(500).json({ error: 'Failed to fetch courses' });
+  }
+});
+
+// POST /api/courses
+// Verify course information and prevent duplicate courses.
+router.post('/', async (req, res) => {
+  const { course_code, course_name } = req.body ?? {};
+  const rawDepartmentId = req.body?.department_id;
+
+const departmentId = parseId(
+  typeof rawDepartmentId === 'number'
+    ? String(rawDepartmentId)
+    : rawDepartmentId
+);
+
+  // Verify required course information.
+  if (
+    typeof course_code !== 'string' ||
+    !course_code.trim() ||
+    typeof course_name !== 'string' ||
+    !course_name.trim() ||
+    !departmentId
+  ) {
+    res.status(400).json({
+      error: 'Course code, course name, and a valid department ID are required',
     });
+    return;
+  }
+
+  const normalizedCode = course_code.trim().toUpperCase();
+  const normalizedName = course_name.trim();
+
+  try {
+    // Verify that the department exists.
+    const department = await db
+      .selectFrom('departments')
+      .select('department_id')
+      .where('department_id', '=', departmentId)
+      .executeTakeFirst();
+
+    if (!department) {
+      res.status(400).json({ error: 'Department not found' });
+      return;
+    }
+
+    // Check for an existing course in the same department.
+    const existingCourse = await db
+      .selectFrom('courses')
+      .select('course_id')
+      .where('department_id', '=', departmentId)
+      .where(sql`upper(trim(course_code))`, '=', normalizedCode)
+      .executeTakeFirst();
+
+    if (existingCourse) {
+      res.status(409).json({
+        error: 'A course with this code already exists in this department',
+      });
+      return;
+    }
+
+    // Insert the verified course.
+    const newCourse = await db
+      .insertInto('courses')
+      .values({
+        department_id: departmentId,
+        course_code: normalizedCode,
+        course_name: normalizedName,
+      })
+      .returning([
+        'course_id',
+        'course_code',
+        'course_name',
+        'department_id',
+      ])
+      .executeTakeFirstOrThrow();
+
+    res.status(201).json(newCourse);
+  } catch (error) {
+    console.error('Failed to add course:', error);
+
+    // Handle database-level duplicate protection.
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      res.status(409).json({
+        error: 'A course with this code already exists in this department',
+      });
+      return;
+    }
+
+    res.status(500).json({ error: 'Failed to add course' });
   }
 });
 
 // GET /api/courses/:id
-// One course with its department, review averages, and the professors who teach it
-// (each with averages from reviews of this course only).
+// One course with its department, review averages, and professors.
 router.get('/:id', async (req, res) => {
   const courseId = parseId(req.params.id);
+
   if (!courseId) {
     res.status(400).json({ error: 'Course ID must be a positive integer' });
     return;
@@ -122,9 +216,7 @@ router.get('/:id', async (req, res) => {
     res.json({ ...course, professors });
   } catch (error) {
     console.error('Failed to fetch course:', error);
-    res.status(500).json({
-      error: 'Failed to fetch course',
-    });
+    res.status(500).json({ error: 'Failed to fetch course' });
   }
 });
 
@@ -132,10 +224,12 @@ router.get('/:id', async (req, res) => {
 // Newest first. Optional ?professor_id= to show one professor's section.
 router.get('/:id/reviews', async (req, res) => {
   const courseId = parseId(req.params.id);
+
   if (!courseId) {
     res.status(400).json({ error: 'Course ID must be a positive integer' });
     return;
   }
+
   const professorId = parseId(req.query.professor_id);
 
   try {
@@ -156,9 +250,7 @@ router.get('/:id/reviews', async (req, res) => {
     res.json(await query.execute());
   } catch (error) {
     console.error('Failed to fetch course reviews:', error);
-    res.status(500).json({
-      error: 'Failed to fetch course reviews',
-    });
+    res.status(500).json({ error: 'Failed to fetch course reviews' });
   }
 });
 

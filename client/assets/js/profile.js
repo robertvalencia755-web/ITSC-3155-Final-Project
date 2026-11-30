@@ -1,3 +1,5 @@
+import { getCurrentUser, deleteAccount } from "./session.js";
+
 const API_URL = "http://localhost:3000/api";
 const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
 
@@ -31,8 +33,29 @@ const uploadDropZone = document.querySelector("#upload-drop-zone");
 const avatarPreviewImg = document.querySelector("#avatar-preview-img");
 const uploadStatus = document.querySelector("#upload-status");
 
-const savedCoursesGrid = document.querySelector("#saved-courses-grid");
-const userReviewsList = document.querySelector("#user-reviews-list");
+const savedCoursesGrid    = document.querySelector("#saved-courses-grid");
+const savedProfessorsGrid = document.querySelector("#saved-professors-grid");
+const userReviewsList     = document.querySelector("#user-reviews-list");
+
+const deleteAccountBtn = document.querySelector("#delete-account-btn");
+const deleteAccountModal = document.querySelector("#delete-account-modal");
+const deleteModalCloseBtn = document.querySelector("#delete-modal-close-btn");
+const deleteModalCancelBtn = document.querySelector("#delete-modal-cancel-btn");
+const confirmDeleteBtn = document.querySelector("#confirm-delete-btn");
+const deleteAccountForm = document.querySelector("#delete-account-form");
+const deletePasswordInput = document.querySelector("#delete-password-input");
+const deleteAccountStatus = document.querySelector("#delete-account-status");
+
+const changePasswordBtn = document.querySelector("#change-password-btn");
+const changePasswordModal = document.querySelector("#change-password-modal");
+const changePasswordCloseBtn = document.querySelector("#change-password-close-btn");
+const changePasswordCancelBtn = document.querySelector("#change-password-cancel-btn");
+const changePasswordForm = document.querySelector("#change-password-form");
+const currentPasswordInput = document.querySelector("#current-password-input");
+const newPasswordInput = document.querySelector("#new-password-input");
+const confirmPasswordInput = document.querySelector("#confirm-password-input");
+const changePasswordStatus = document.querySelector("#change-password-status");
+const changePasswordSaveBtn = document.querySelector("#change-password-save-btn");
 
 let pendingAvatarDataUrl = null;
 
@@ -425,20 +448,216 @@ if (editFieldForm) {
     editFieldForm.addEventListener("submit", handleEditFieldSubmit);
 }
 
+// Delete Account Modal Logic
+function openDeleteModal() {
+    if (!deleteAccountModal) return;
+    if (deletePasswordInput) deletePasswordInput.value = "";
+    if (deleteAccountStatus) {
+        deleteAccountStatus.textContent = "";
+        deleteAccountStatus.className = "upload-status";
+    }
+    if (confirmDeleteBtn) {
+        confirmDeleteBtn.disabled = false;
+        confirmDeleteBtn.textContent = "Confirm Delete";
+    }
+    deleteAccountModal.classList.add("open");
+    setTimeout(() => {
+        if (deletePasswordInput) {
+            deletePasswordInput.focus();
+        }
+    }, 60);
+}
+
+function closeDeleteModal() {
+    if (!deleteAccountModal) return;
+    deleteAccountModal.classList.remove("open");
+    if (deletePasswordInput) deletePasswordInput.value = "";
+    if (deleteAccountStatus) {
+        deleteAccountStatus.textContent = "";
+        deleteAccountStatus.className = "upload-status";
+    }
+}
+
+function showDeleteStatus(message, type) {
+    if (!deleteAccountStatus) return;
+    deleteAccountStatus.textContent = message;
+    deleteAccountStatus.className = `upload-status ${type || ""}`;
+}
+
+async function handleDeleteAccountSubmit(e) {
+    e.preventDefault();
+    if (!deletePasswordInput) return;
+
+    const password = deletePasswordInput.value;
+    if (!password) {
+        showDeleteStatus("Please enter your password.", "error");
+        return;
+    }
+
+    try {
+        if (confirmDeleteBtn) {
+            confirmDeleteBtn.disabled = true;
+            confirmDeleteBtn.textContent = "Deleting...";
+        }
+
+        // Determine user ID: check active session first, or fallback to profile userId
+        let targetId = userId;
+        try {
+            const activeUser = await getCurrentUser();
+            if (activeUser && activeUser.user_id) {
+                targetId = activeUser.user_id;
+            }
+        } catch {
+            // Keep targetId as userId
+        }
+
+        await deleteAccount(targetId, password);
+
+        showDeleteStatus("Account deleted successfully! Redirecting...", "success");
+        localStorage.removeItem("current_user_id");
+
+        setTimeout(() => {
+            window.location.assign("/pages/auth/logIn_page.html");
+        }, 800);
+    } catch (error) {
+        console.error("Delete account failed:", error);
+        showDeleteStatus(error.message || "Failed to delete account.", "error");
+        if (confirmDeleteBtn) {
+            confirmDeleteBtn.disabled = false;
+            confirmDeleteBtn.textContent = "Confirm Delete";
+        }
+    }
+}
+
+if (deleteAccountBtn) {
+    deleteAccountBtn.addEventListener("click", openDeleteModal);
+}
+
+if (deleteModalCloseBtn) {
+    deleteModalCloseBtn.addEventListener("click", closeDeleteModal);
+}
+
+if (deleteModalCancelBtn) {
+    deleteModalCancelBtn.addEventListener("click", closeDeleteModal);
+}
+
+if (deleteAccountModal) {
+    deleteAccountModal.addEventListener("click", (e) => {
+        if (e.target === deleteAccountModal) {
+            closeDeleteModal();
+        }
+    });
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && deleteAccountModal?.classList.contains("open")) {
+        closeDeleteModal();
+    }
+});
+
+if (deleteAccountForm) {
+    deleteAccountForm.addEventListener("submit", handleDeleteAccountSubmit);
+}
+
+const PREVIEW_LIMIT = 3;
+
+// Static See All anchor elements (always in the DOM, hidden until needed)
+const savedSeeAllLink   = document.querySelector("#saved-see-all-link");
+const reviewsSeeAllLink = document.querySelector("#reviews-see-all-link");
+
+// Track per-tab whether the section has items to view
+const tabHasMore = { courses: false, professors: false };
+
+function getSeeAllUrl(type) {
+    return `/pages/profile-all.html?type=${type}&user_id=${encodeURIComponent(userId)}`;
+}
+
+function showSeeAllLink(link, url) {
+    if (!link) return;
+    link.href = url;
+    link.hidden = false;
+    link.removeAttribute("hidden");
+    link.style.display = "";
+}
+
+function hideSeeAllLink(link) {
+    if (!link) return;
+    link.hidden = true;
+    link.setAttribute("hidden", "");
+    link.style.display = "none";
+}
+
+// Show/hide the saved-section "See All" link based on the active tab
+function refreshSavedSeeAll() {
+    if (!savedSeeAllLink) return;
+    const activeTab = document.querySelector(".tab-btn.active")?.dataset?.tab || "courses";
+    if (tabHasMore[activeTab]) {
+        showSeeAllLink(savedSeeAllLink, getSeeAllUrl(activeTab));
+    } else {
+        hideSeeAllLink(savedSeeAllLink);
+    }
+}
+
+// Fetch all saved courses for the user (from localStorage + backend API)
+async function getSavedCourses() {
+    let savedIds = [];
+    try {
+        const stored = JSON.parse(localStorage.getItem("savedCourses") || "[]");
+        savedIds = Array.isArray(stored) ? stored.map(String) : [];
+    } catch {
+        savedIds = [];
+    }
+
+    let apiCourses = [];
+    try {
+        const response = await fetch(`${API_URL}/users/${userId}/saved-courses`);
+        if (response.ok) {
+            apiCourses = await response.json();
+        }
+    } catch (err) {
+        console.warn("Could not fetch saved courses from API:", err);
+    }
+
+    // Seed localStorage if it was never initialized and backend has courses
+    if (localStorage.getItem("savedCourses") === null && apiCourses.length > 0) {
+        savedIds = apiCourses.map((c) => String(c.course_id));
+        localStorage.setItem("savedCourses", JSON.stringify(savedIds));
+        return apiCourses;
+    }
+
+    const coursesMap = new Map();
+    apiCourses.forEach((c) => coursesMap.set(String(c.course_id), c));
+
+    const missingIds = savedIds.filter((id) => !coursesMap.has(String(id)));
+    if (missingIds.length > 0) {
+        const fetched = await Promise.all(
+            missingIds.map((id) =>
+                fetch(`${API_URL}/courses/${id}`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .catch(() => null)
+            )
+        );
+        fetched.filter(Boolean).forEach((c) => coursesMap.set(String(c.course_id), c));
+    }
+
+    if (savedIds.length > 0) {
+        return savedIds.map((id) => coursesMap.get(String(id))).filter(Boolean);
+    }
+
+    return apiCourses;
+}
+
 // Fetch and render saved courses
 async function loadSavedCourses() {
     if (!savedCoursesGrid) return;
 
     try {
-        const response = await fetch(`${API_URL}/users/${userId}/saved-courses`);
-        if (!response.ok) {
-            throw new Error(`Failed to load saved courses (status ${response.status})`);
-        }
-
-        const courses = await response.json();
+        const courses = await getSavedCourses();
         savedCoursesGrid.replaceChildren();
 
         if (courses.length === 0) {
+            tabHasMore.courses = false;
+            refreshSavedSeeAll();
             const emptyMsg = document.createElement("p");
             emptyMsg.className = "empty-section-message";
             emptyMsg.textContent = "No saved courses yet. Browse the catalogue to save courses for quick access.";
@@ -446,7 +665,9 @@ async function loadSavedCourses() {
             return;
         }
 
-        courses.forEach((course) => {
+        // Show at most PREVIEW_LIMIT cards; add "See All" link if items exist
+        const preview = courses.slice(0, PREVIEW_LIMIT);
+        preview.forEach((course) => {
             const card = document.createElement("a");
             card.className = "course-card";
             card.href = `/pages/course.html?id=${encodeURIComponent(course.course_id)}`;
@@ -476,8 +697,13 @@ async function loadSavedCourses() {
             card.append(infoDiv, rating);
             savedCoursesGrid.appendChild(card);
         });
+
+        tabHasMore.courses = courses.length > 0;
+        refreshSavedSeeAll();
     } catch (error) {
         console.error("Error loading saved courses:", error);
+        tabHasMore.courses = false;
+        refreshSavedSeeAll();
         savedCoursesGrid.replaceChildren();
         const errorMsg = document.createElement("p");
         errorMsg.className = "empty-section-message";
@@ -500,6 +726,7 @@ async function loadUserReviews() {
         userReviewsList.replaceChildren();
 
         if (reviews.length === 0) {
+            hideSeeAllLink(reviewsSeeAllLink);
             const emptyMsg = document.createElement("p");
             emptyMsg.className = "empty-section-message";
             emptyMsg.textContent = "You have not written any reviews yet.";
@@ -507,7 +734,15 @@ async function loadUserReviews() {
             return;
         }
 
-        reviews.forEach((review) => {
+        // Show "See All" link if there are reviews
+        if (reviews.length > 0) {
+            showSeeAllLink(reviewsSeeAllLink, getSeeAllUrl("reviews"));
+        } else {
+            hideSeeAllLink(reviewsSeeAllLink);
+        }
+
+        const preview = reviews.slice(0, PREVIEW_LIMIT);
+        preview.forEach((review) => {
             const reviewCard = document.createElement("div");
             reviewCard.className = "profile-review-card";
 
@@ -536,6 +771,7 @@ async function loadUserReviews() {
         });
     } catch (error) {
         console.error("Error loading user reviews:", error);
+        hideSeeAllLink(reviewsSeeAllLink);
         userReviewsList.replaceChildren();
         const errorMsg = document.createElement("p");
         errorMsg.className = "empty-section-message";
@@ -544,7 +780,250 @@ async function loadUserReviews() {
     }
 }
 
+// Fetch and render saved professors (IDs from localStorage → API)
+async function loadSavedProfessors() {
+    if (!savedProfessorsGrid) return;
+
+    let savedIds = [];
+    try {
+        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        savedIds = Array.isArray(stored) ? stored : [];
+    } catch {
+        savedIds = [];
+    }
+
+    savedProfessorsGrid.replaceChildren();
+
+    if (savedIds.length === 0) {
+        tabHasMore.professors = false;
+        refreshSavedSeeAll();
+        const emptyMsg = document.createElement("p");
+        emptyMsg.className = "empty-section-message";
+        emptyMsg.textContent = "No saved professors yet. Visit a professor's page to save them here.";
+        savedProfessorsGrid.appendChild(emptyMsg);
+        return;
+    }
+
+    try {
+        const professors = await Promise.all(
+            savedIds.map((id) =>
+                fetch(`${API_URL}/professors/${id}`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .catch(() => null)
+            )
+        );
+
+        const valid = professors.filter(Boolean);
+
+        if (valid.length === 0) {
+            tabHasMore.professors = false;
+            refreshSavedSeeAll();
+            const emptyMsg = document.createElement("p");
+            emptyMsg.className = "empty-section-message";
+            emptyMsg.textContent = "Could not load saved professors. Please try again later.";
+            savedProfessorsGrid.appendChild(emptyMsg);
+            return;
+        }
+
+        const preview = valid.slice(0, PREVIEW_LIMIT);
+        preview.forEach((professor) => {
+            const card = document.createElement("a");
+            card.className = "course-card professor-card";
+            card.href = `/pages/professor.html?id=${encodeURIComponent(professor.professor_id)}`;
+
+            const avatar = document.createElement("div");
+            avatar.className = "prof-card-avatar";
+            avatar.textContent = professor.name.charAt(0).toUpperCase();
+
+            const info = document.createElement("div");
+            info.className = "prof-card-info";
+
+            const dept = document.createElement("span");
+            dept.className = "dept";
+            dept.textContent = professor.department_name || "";
+
+            const name = document.createElement("h3");
+            name.textContent = professor.name;
+
+            info.append(dept, name);
+
+            const ratingPill = document.createElement("div");
+            ratingPill.className = "rating-pill";
+            ratingPill.textContent =
+                professor.avg_rating == null
+                    ? "No ratings yet"
+                    : `${Number(professor.avg_rating).toFixed(1)} / 5 ★`;
+
+            card.append(avatar, info, ratingPill);
+            savedProfessorsGrid.appendChild(card);
+        });
+
+        tabHasMore.professors = valid.length > 0;
+        refreshSavedSeeAll();
+    } catch (error) {
+        console.error("Error loading saved professors:", error);
+        tabHasMore.professors = false;
+        refreshSavedSeeAll();
+        savedProfessorsGrid.replaceChildren();
+        const errorMsg = document.createElement("p");
+        errorMsg.className = "empty-section-message";
+        errorMsg.textContent = "Unable to load saved professors at this time.";
+        savedProfessorsGrid.appendChild(errorMsg);
+    }
+}
+
 // Initialize profile data
 loadUserProfile();
 loadSavedCourses();
+loadSavedProfessors();
 loadUserReviews();
+
+// ── Tab switching (Saved Courses / Saved Professors) ─────────────────────────
+
+const tabButtons = document.querySelectorAll(".tab-btn");
+const tabPanels  = document.querySelectorAll(".tab-panel");
+
+tabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        tabPanels.forEach((p) => p.classList.add("hidden"));
+
+        btn.classList.add("active");
+        const panel = document.getElementById(`tab-${target}`);
+        if (panel) panel.classList.remove("hidden");
+
+        // Update "See All" link type when switching tabs
+        refreshSavedSeeAll();
+    });
+});
+
+// ── Change Password Modal Logic ──────────────────────────────────────────────
+
+function openChangePasswordModal() {
+    if (!changePasswordModal) return;
+    if (currentPasswordInput) currentPasswordInput.value = "";
+    if (newPasswordInput) newPasswordInput.value = "";
+    if (confirmPasswordInput) confirmPasswordInput.value = "";
+    if (changePasswordStatus) {
+        changePasswordStatus.textContent = "";
+        changePasswordStatus.className = "upload-status";
+    }
+    if (changePasswordSaveBtn) {
+        changePasswordSaveBtn.disabled = false;
+        changePasswordSaveBtn.textContent = "Change Password";
+    }
+    changePasswordModal.classList.add("open");
+    setTimeout(() => {
+        if (currentPasswordInput) currentPasswordInput.focus();
+    }, 60);
+}
+
+function closeChangePasswordModal() {
+    if (!changePasswordModal) return;
+    changePasswordModal.classList.remove("open");
+    if (currentPasswordInput) currentPasswordInput.value = "";
+    if (newPasswordInput) newPasswordInput.value = "";
+    if (confirmPasswordInput) confirmPasswordInput.value = "";
+    if (changePasswordStatus) {
+        changePasswordStatus.textContent = "";
+        changePasswordStatus.className = "upload-status";
+    }
+}
+
+function showChangePasswordStatus(message, type) {
+    if (!changePasswordStatus) return;
+    changePasswordStatus.textContent = message;
+    changePasswordStatus.className = `upload-status ${type || ""}`;
+}
+
+async function handleChangePasswordSubmit(e) {
+    e.preventDefault();
+
+    const currentPw = currentPasswordInput?.value ?? "";
+    const newPw = newPasswordInput?.value ?? "";
+    const confirmPw = confirmPasswordInput?.value ?? "";
+
+    if (!currentPw) {
+        showChangePasswordStatus("Please enter your current password.", "error");
+        return;
+    }
+    if (!newPw) {
+        showChangePasswordStatus("Please enter a new password.", "error");
+        return;
+    }
+    if (newPw.length < 8) {
+        showChangePasswordStatus("New password must be at least 8 characters.", "error");
+        return;
+    }
+    if (newPw !== confirmPw) {
+        showChangePasswordStatus("New passwords do not match.", "error");
+        return;
+    }
+    if (newPw === currentPw) {
+        showChangePasswordStatus("New password must differ from your current password.", "error");
+        return;
+    }
+
+    try {
+        if (changePasswordSaveBtn) {
+            changePasswordSaveBtn.disabled = true;
+            changePasswordSaveBtn.textContent = "Saving...";
+        }
+
+        const response = await fetch(`${API_URL}/users/${userId}/password`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ current_password: currentPw, new_password: newPw }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to update password.");
+        }
+
+        showChangePasswordStatus("Password updated successfully!", "success");
+        setTimeout(() => {
+            closeChangePasswordModal();
+        }, 800);
+    } catch (error) {
+        console.error("Change password failed:", error);
+        showChangePasswordStatus(error.message, "error");
+        if (changePasswordSaveBtn) {
+            changePasswordSaveBtn.disabled = false;
+            changePasswordSaveBtn.textContent = "Change Password";
+        }
+    }
+}
+
+if (changePasswordBtn) {
+    changePasswordBtn.addEventListener("click", openChangePasswordModal);
+}
+
+if (changePasswordCloseBtn) {
+    changePasswordCloseBtn.addEventListener("click", closeChangePasswordModal);
+}
+
+if (changePasswordCancelBtn) {
+    changePasswordCancelBtn.addEventListener("click", closeChangePasswordModal);
+}
+
+if (changePasswordModal) {
+    changePasswordModal.addEventListener("click", (e) => {
+        if (e.target === changePasswordModal) {
+            closeChangePasswordModal();
+        }
+    });
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && changePasswordModal?.classList.contains("open")) {
+        closeChangePasswordModal();
+    }
+});
+
+if (changePasswordForm) {
+    changePasswordForm.addEventListener("submit", handleChangePasswordSubmit);
+}

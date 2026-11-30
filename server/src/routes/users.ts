@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats } from './helpers.js';
+import { hashPassword, verifyPassword } from '../auth/password.js';
+import { endSession } from '../auth/session.js';
 
 const router = Router();
 
@@ -168,6 +170,110 @@ router.patch('/:id', async (req, res) => {
   } catch (error) {
     console.error('Failed to update user account:', error);
     res.status(500).json({ error: 'Failed to update user account' });
+  }
+});
+
+// DELETE /api/users/:id
+// Verifies user password and removes account from the database.
+router.delete('/:id', async (req, res, next) => {
+  const userId = parseId(req.params.id);
+  if (!userId) {
+    res.status(400).json({ error: 'User ID must be a positive integer' });
+    return;
+  }
+
+  const { password } = req.body ?? {};
+  if (typeof password !== 'string' || password === '') {
+    res.status(400).json({ error: 'Password is required to delete account' });
+    return;
+  }
+
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only delete your own account' });
+    return;
+  }
+
+  try {
+    const user = await db
+      .selectFrom('users')
+      .select(['user_id', 'password_hash'])
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    const matches = await verifyPassword(password, user.password_hash);
+    if (!matches) {
+      res.status(401).json({ error: 'Incorrect password' });
+      return;
+    }
+
+    await db.deleteFrom('users').where('user_id', '=', userId).execute();
+    await endSession(req, res);
+
+    res.json({ message: 'Account deleted successfully' });
+  } catch (error) {
+    console.error('Failed to delete user account:', error);
+    next(error);
+  }
+});
+
+// PATCH /api/users/:id/password
+// Verifies the current password then updates it to the new one.
+router.patch('/:id/password', async (req, res) => {
+  const userId = parseId(req.params.id);
+  if (!userId) {
+    res.status(400).json({ error: 'User ID must be a positive integer' });
+    return;
+  }
+
+  const { current_password, new_password } = req.body ?? {};
+
+  if (typeof current_password !== 'string' || current_password === '') {
+    res.status(400).json({ error: 'Current password is required' });
+    return;
+  }
+  if (typeof new_password !== 'string' || new_password === '') {
+    res.status(400).json({ error: 'New password is required' });
+    return;
+  }
+  if (new_password.length < 8) {
+    res.status(400).json({ error: 'New password must be at least 8 characters' });
+    return;
+  }
+
+  try {
+    const user = await db
+      .selectFrom('users')
+      .select(['user_id', 'password_hash'])
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    const matches = await verifyPassword(current_password, user.password_hash);
+    if (!matches) {
+      res.status(401).json({ error: 'Current password is incorrect' });
+      return;
+    }
+
+    const newHash = await hashPassword(new_password);
+    await db
+      .updateTable('users')
+      .set({ password_hash: newHash })
+      .where('user_id', '=', userId)
+      .execute();
+
+    res.json({ message: 'Password updated successfully' });
+  } catch (error) {
+    console.error('Failed to update password:', error);
+    res.status(500).json({ error: 'Failed to update password' });
   }
 });
 

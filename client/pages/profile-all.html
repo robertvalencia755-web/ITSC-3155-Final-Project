@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CourseLens - See All</title>
+    <script type="module" src="/assets/js/profile-auth.js"></script>
+    <link rel="stylesheet" href="/assets/css/profile.css">
+    <link rel="stylesheet" href="/assets/css/header.css">
+</head>
+
+<body>
+
+    <header data-site-header>
+        <a href="/">
+            <img src="../assets/images/FInal CourseLen Logo Design.png" alt="CourseLens Logo">
+        </a>
+
+        <nav>
+            <a href="/">Home</a>
+            <a href="/pages/catalogue.html">Catalogue</a>
+            <a href="profile.html" class="active">Profile</a>
+            <a href="auth/logIn_page.html">Log In</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="card-section">
+            <div class="see-all-header">
+                <a href="profile.html" class="btn btn-secondary btn-sm see-all-back-btn">&#8592; Back to Profile</a>
+                <h2 id="see-all-title">All Items</h2>
+            </div>
+
+            <!-- Content injected by JS -->
+            <div id="see-all-content">
+                <p class="empty-section-message">Loading...</p>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="/assets/js/header.js"></script>
+    <script type="module" src="/assets/js/profile-all.js"></script>
+</body>
+</html>

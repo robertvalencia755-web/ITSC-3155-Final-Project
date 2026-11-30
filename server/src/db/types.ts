@@ -72,9 +72,19 @@ export interface ReviewsTable {
   review_text: string | null;
 }
 
+export interface PasswordResetTokensTable {
+  id: Generated<number>;
+  user_id: number;
+  token_hash: string;
+  expires_at: Date;
+  used_at: Date | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
+  password_reset_tokens: PasswordResetTokensTable;
   uncc_verifications: UnccVerificationsTable;
   departments: DepartmentsTable;
   professors: ProfessorsTable;

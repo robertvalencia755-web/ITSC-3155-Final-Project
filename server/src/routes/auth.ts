@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
+import { createHash, randomInt } from 'node:crypto';
+import { Resend } from 'resend';
 import { db } from '../db/database.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { endSession, requireAuth, startSession } from '../auth/session.js';
 import { normalizeEmail, PASSWORD_MAX, validateSignup } from '../Validation/authValidation.js';
 
 const router = Router();
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Checked against when the account is unknown, so a wrong email or username takes as long as a
 // wrong password and response time does not reveal which accounts exist.
@@ -13,6 +16,9 @@ const DUMMY_HASH = hashPassword('not-a-real-password');
 
 // Postgres error code for a unique constraint violation.
 const UNIQUE_VIOLATION = '23505';
+
+// OTP lifetime in milliseconds (10 minutes).
+const OTP_TTL_MS = 10 * 60 * 1000;
 
 // POST /api/auth/signup  { email, username, password }
 // Creates the account and signs it in.
@@ -120,6 +126,208 @@ router.post('/logout', async (req, res, next) => {
 // The signed-in user, or 401. Pages call this to decide what to show.
 router.get('/me', requireAuth, (req, res) => {
   res.json(req.user);
+});
+
+// ── Forgot / Reset Password ───────────────────────────────────────────────────
+
+// POST /api/auth/forgot-password  { email }
+// Sends a 6-digit OTP to the address if it belongs to a registered account.
+// Always returns 200 regardless of whether the email exists (prevents enumeration).
+router.post('/forgot-password', async (req, res, next) => {
+  const raw = (req.body as Record<string, unknown>)?.email;
+  const email = typeof raw === 'string' ? normalizeEmail(raw) : '';
+
+  if (!email) {
+    res.status(400).json({ error: 'A valid email address is required.' });
+    return;
+  }
+
+  try {
+    const user = await db
+      .selectFrom('users')
+      .select(['user_id', 'username'])
+      .where('email', '=', email)
+      .executeTakeFirst();
+
+    if (user) {
+      // Generate a 6-digit OTP and store its SHA-256 hash.
+      const otp = String(randomInt(100000, 1000000));
+      const tokenHash = createHash('sha256').update(otp).digest('hex');
+      const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+      // Expire any previous unused tokens for this user first.
+      await db
+        .updateTable('password_reset_tokens')
+        .set({ used_at: new Date() })
+        .where('user_id', '=', user.user_id)
+        .where('used_at', 'is', null)
+        .execute();
+
+      await db
+        .insertInto('password_reset_tokens')
+        .values({ user_id: user.user_id, token_hash: tokenHash, expires_at: expiresAt })
+        .execute();
+
+      const { error: sendError } = await resend.emails.send({
+        from: 'CourseLens <onboarding@resend.dev>',
+        to: email,
+        subject: 'Your CourseLens password reset code',
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto">
+            <h2 style="color:#005035">Password Reset</h2>
+            <p>Hi ${user.username},</p>
+            <p>Use the code below to reset your CourseLens password. It expires in <strong>10 minutes</strong>.</p>
+            <div style="font-size:36px;font-weight:bold;letter-spacing:8px;text-align:center;
+                        background:#f4f6f5;border-radius:8px;padding:20px;margin:24px 0;color:#005035">
+              ${otp}
+            </div>
+            <p style="color:#666;font-size:13px">If you didn't request this, you can safely ignore this email.</p>
+          </div>
+        `,
+      });
+      if (sendError) {
+        console.error('[Resend] Failed to send password reset email:', sendError);
+      }
+    }
+
+    // Always 200 — do not reveal whether the email is registered.
+    res.json({ message: 'If that email is registered, a reset code has been sent.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/auth/verify-reset-code  { email, code }
+// Validates the OTP and returns a short-lived reset token the client uses next.
+router.post('/verify-reset-code', async (req, res, next) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const email  = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
+  const code   = typeof body.code  === 'string' ? body.code.trim() : '';
+
+  if (!email || !code) {
+    res.status(400).json({ error: 'Email and code are required.' });
+    return;
+  }
+
+  try {
+    const user = await db
+      .selectFrom('users')
+      .select('user_id')
+      .where('email', '=', email)
+      .executeTakeFirst();
+
+    if (!user) {
+      res.status(400).json({ error: 'Invalid or expired code.' });
+      return;
+    }
+
+    const tokenHash = createHash('sha256').update(code).digest('hex');
+    const record = await db
+      .selectFrom('password_reset_tokens')
+      .select(['id', 'expires_at'])
+      .where('user_id', '=', user.user_id)
+      .where('token_hash', '=', tokenHash)
+      .where('used_at', 'is', null)
+      .executeTakeFirst();
+
+    if (!record || new Date(record.expires_at) < new Date()) {
+      res.status(400).json({ error: 'Invalid or expired code.' });
+      return;
+    }
+
+    // Mark this OTP as used so it cannot be replayed.
+    await db
+      .updateTable('password_reset_tokens')
+      .set({ used_at: new Date() })
+      .where('id', '=', record.id)
+      .execute();
+
+    // Issue a fresh short-lived reset token (also hashed) the client passes to /reset-password.
+    const resetToken = String(randomInt(0, 2 ** 48)).padStart(15, '0') + String(user.user_id);
+    const resetHash  = createHash('sha256').update(resetToken).digest('hex');
+    const resetExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 min
+
+    await db
+      .insertInto('password_reset_tokens')
+      .values({ user_id: user.user_id, token_hash: resetHash, expires_at: resetExpiry })
+      .execute();
+
+    res.json({ resetToken });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/auth/reset-password  { email, resetToken, newPassword }
+// Sets the new password if the reset token is valid.
+router.post('/reset-password', async (req, res, next) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const email       = typeof body.email       === 'string' ? normalizeEmail(body.email) : '';
+  const resetToken  = typeof body.resetToken  === 'string' ? body.resetToken.trim() : '';
+  const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+  if (!email || !resetToken || !newPassword) {
+    res.status(400).json({ error: 'Email, reset token, and new password are required.' });
+    return;
+  }
+  if (newPassword.length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    return;
+  }
+  if (newPassword.length > PASSWORD_MAX) {
+    res.status(400).json({ error: 'Password is too long.' });
+    return;
+  }
+
+  try {
+    const user = await db
+      .selectFrom('users')
+      .select('user_id')
+      .where('email', '=', email)
+      .executeTakeFirst();
+
+    if (!user) {
+      res.status(400).json({ error: 'Invalid or expired reset token.' });
+      return;
+    }
+
+    const resetHash = createHash('sha256').update(resetToken).digest('hex');
+    const record = await db
+      .selectFrom('password_reset_tokens')
+      .select(['id', 'expires_at'])
+      .where('user_id', '=', user.user_id)
+      .where('token_hash', '=', resetHash)
+      .where('used_at', 'is', null)
+      .executeTakeFirst();
+
+    if (!record || new Date(record.expires_at) < new Date()) {
+      res.status(400).json({ error: 'Invalid or expired reset token.' });
+      return;
+    }
+
+    // Consume the reset token and update the password in one go.
+    await db
+      .updateTable('password_reset_tokens')
+      .set({ used_at: new Date() })
+      .where('id', '=', record.id)
+      .execute();
+
+    await db
+      .updateTable('users')
+      .set({ password_hash: await hashPassword(newPassword) })
+      .where('user_id', '=', user.user_id)
+      .execute();
+
+    // Invalidate all existing sessions so old devices are logged out.
+    await db
+      .deleteFrom('sessions')
+      .where('user_id', '=', user.user_id)
+      .execute();
+
+    res.json({ message: 'Password updated successfully.' });
+  } catch (error) {
+    next(error);
+  }
 });
 
 export default router;
