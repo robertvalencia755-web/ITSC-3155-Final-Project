@@ -246,6 +246,58 @@ npm run db:seed
 
 `down -v` deletes the database volume, so every row is gone.
 
+
+## Administrative Access (Sprint 4)
+
+CourseLens supports role-based administrator authorization.
+
+### Implemented Features
+
+- Administrator status stored in the users table.
+- New users receive regular user privileges by default.
+- Server-side administrator authorization middleware.
+- Protected GET /api/admin/status endpoint.
+- Administrator-only navigation link.
+- Administrator dashboard with access verification.
+
+### Local Administrator Setup
+
+Apply the latest database migration:
+
+```bash
+cd server
+npm run db:migrate
+```
+
+To promote the existing local demo account, run:
+
+```bash
+docker exec -it courselens-db psql -U courselens -d courselens -c "UPDATE users SET is_admin = true WHERE username = 'demo_user';"
+```
+
+Sign in using the local demo account and select Admin
+from the navigation bar.
+
+Only use this demo account for local development.
+
+### Authorization
+
+- Unauthenticated visitors receive HTTP 401.
+- Authenticated non-administrators receive HTTP 403.
+- Authorized administrators receive HTTP 200.
+
+### Future Development
+
+- Review moderation.
+- User management.
+- Course and professor management.
+- Production administrator provisioning.
+- Authentication and ownership checks for existing
+  private account and profile modification endpoints.
+
+The management cards are currently placeholders for
+future functionality.
+
 ## Team workflow
 
 - Work on your own branch named `<initials>-Sprint-<n>` (for example `CE-Sprint-1`).
