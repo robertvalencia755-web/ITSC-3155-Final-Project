@@ -1,3 +1,5 @@
+import { getCurrentUser, deleteAccount } from "./session.js";
+
 const API_URL = "http://localhost:3000/api";
 const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
 
@@ -33,6 +35,26 @@ const uploadStatus = document.querySelector("#upload-status");
 
 const savedCoursesGrid = document.querySelector("#saved-courses-grid");
 const userReviewsList = document.querySelector("#user-reviews-list");
+
+const deleteAccountBtn = document.querySelector("#delete-account-btn");
+const deleteAccountModal = document.querySelector("#delete-account-modal");
+const deleteModalCloseBtn = document.querySelector("#delete-modal-close-btn");
+const deleteModalCancelBtn = document.querySelector("#delete-modal-cancel-btn");
+const confirmDeleteBtn = document.querySelector("#confirm-delete-btn");
+const deleteAccountForm = document.querySelector("#delete-account-form");
+const deletePasswordInput = document.querySelector("#delete-password-input");
+const deleteAccountStatus = document.querySelector("#delete-account-status");
+
+const changePasswordBtn = document.querySelector("#change-password-btn");
+const changePasswordModal = document.querySelector("#change-password-modal");
+const changePasswordCloseBtn = document.querySelector("#change-password-close-btn");
+const changePasswordCancelBtn = document.querySelector("#change-password-cancel-btn");
+const changePasswordForm = document.querySelector("#change-password-form");
+const currentPasswordInput = document.querySelector("#current-password-input");
+const newPasswordInput = document.querySelector("#new-password-input");
+const confirmPasswordInput = document.querySelector("#confirm-password-input");
+const changePasswordStatus = document.querySelector("#change-password-status");
+const changePasswordSaveBtn = document.querySelector("#change-password-save-btn");
 
 let pendingAvatarDataUrl = null;
 
@@ -425,6 +447,117 @@ if (editFieldForm) {
     editFieldForm.addEventListener("submit", handleEditFieldSubmit);
 }
 
+// Delete Account Modal Logic
+function openDeleteModal() {
+    if (!deleteAccountModal) return;
+    if (deletePasswordInput) deletePasswordInput.value = "";
+    if (deleteAccountStatus) {
+        deleteAccountStatus.textContent = "";
+        deleteAccountStatus.className = "upload-status";
+    }
+    if (confirmDeleteBtn) {
+        confirmDeleteBtn.disabled = false;
+        confirmDeleteBtn.textContent = "Confirm Delete";
+    }
+    deleteAccountModal.classList.add("open");
+    setTimeout(() => {
+        if (deletePasswordInput) {
+            deletePasswordInput.focus();
+        }
+    }, 60);
+}
+
+function closeDeleteModal() {
+    if (!deleteAccountModal) return;
+    deleteAccountModal.classList.remove("open");
+    if (deletePasswordInput) deletePasswordInput.value = "";
+    if (deleteAccountStatus) {
+        deleteAccountStatus.textContent = "";
+        deleteAccountStatus.className = "upload-status";
+    }
+}
+
+function showDeleteStatus(message, type) {
+    if (!deleteAccountStatus) return;
+    deleteAccountStatus.textContent = message;
+    deleteAccountStatus.className = `upload-status ${type || ""}`;
+}
+
+async function handleDeleteAccountSubmit(e) {
+    e.preventDefault();
+    if (!deletePasswordInput) return;
+
+    const password = deletePasswordInput.value;
+    if (!password) {
+        showDeleteStatus("Please enter your password.", "error");
+        return;
+    }
+
+    try {
+        if (confirmDeleteBtn) {
+            confirmDeleteBtn.disabled = true;
+            confirmDeleteBtn.textContent = "Deleting...";
+        }
+
+        // Determine user ID: check active session first, or fallback to profile userId
+        let targetId = userId;
+        try {
+            const activeUser = await getCurrentUser();
+            if (activeUser && activeUser.user_id) {
+                targetId = activeUser.user_id;
+            }
+        } catch {
+            // Keep targetId as userId
+        }
+
+        await deleteAccount(targetId, password);
+
+        showDeleteStatus("Account deleted successfully! Redirecting...", "success");
+        localStorage.removeItem("current_user_id");
+
+        setTimeout(() => {
+            window.location.assign("/pages/auth/logIn_page.html");
+        }, 800);
+    } catch (error) {
+        console.error("Delete account failed:", error);
+        showDeleteStatus(error.message || "Failed to delete account.", "error");
+        if (confirmDeleteBtn) {
+            confirmDeleteBtn.disabled = false;
+            confirmDeleteBtn.textContent = "Confirm Delete";
+        }
+    }
+}
+
+if (deleteAccountBtn) {
+    deleteAccountBtn.addEventListener("click", openDeleteModal);
+}
+
+if (deleteModalCloseBtn) {
+    deleteModalCloseBtn.addEventListener("click", closeDeleteModal);
+}
+
+if (deleteModalCancelBtn) {
+    deleteModalCancelBtn.addEventListener("click", closeDeleteModal);
+}
+
+if (deleteAccountModal) {
+    deleteAccountModal.addEventListener("click", (e) => {
+        if (e.target === deleteAccountModal) {
+            closeDeleteModal();
+        }
+    });
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && deleteAccountModal?.classList.contains("open")) {
+        closeDeleteModal();
+    }
+});
+
+if (deleteAccountForm) {
+    deleteAccountForm.addEventListener("submit", handleDeleteAccountSubmit);
+}
+
 // Fetch and render saved courses
 async function loadSavedCourses() {
     if (!savedCoursesGrid) return;
@@ -548,3 +681,132 @@ async function loadUserReviews() {
 loadUserProfile();
 loadSavedCourses();
 loadUserReviews();
+
+// ── Change Password Modal Logic ──────────────────────────────────────────────
+
+function openChangePasswordModal() {
+    if (!changePasswordModal) return;
+    if (currentPasswordInput) currentPasswordInput.value = "";
+    if (newPasswordInput) newPasswordInput.value = "";
+    if (confirmPasswordInput) confirmPasswordInput.value = "";
+    if (changePasswordStatus) {
+        changePasswordStatus.textContent = "";
+        changePasswordStatus.className = "upload-status";
+    }
+    if (changePasswordSaveBtn) {
+        changePasswordSaveBtn.disabled = false;
+        changePasswordSaveBtn.textContent = "Change Password";
+    }
+    changePasswordModal.classList.add("open");
+    setTimeout(() => {
+        if (currentPasswordInput) currentPasswordInput.focus();
+    }, 60);
+}
+
+function closeChangePasswordModal() {
+    if (!changePasswordModal) return;
+    changePasswordModal.classList.remove("open");
+    if (currentPasswordInput) currentPasswordInput.value = "";
+    if (newPasswordInput) newPasswordInput.value = "";
+    if (confirmPasswordInput) confirmPasswordInput.value = "";
+    if (changePasswordStatus) {
+        changePasswordStatus.textContent = "";
+        changePasswordStatus.className = "upload-status";
+    }
+}
+
+function showChangePasswordStatus(message, type) {
+    if (!changePasswordStatus) return;
+    changePasswordStatus.textContent = message;
+    changePasswordStatus.className = `upload-status ${type || ""}`;
+}
+
+async function handleChangePasswordSubmit(e) {
+    e.preventDefault();
+
+    const currentPw = currentPasswordInput?.value ?? "";
+    const newPw = newPasswordInput?.value ?? "";
+    const confirmPw = confirmPasswordInput?.value ?? "";
+
+    if (!currentPw) {
+        showChangePasswordStatus("Please enter your current password.", "error");
+        return;
+    }
+    if (!newPw) {
+        showChangePasswordStatus("Please enter a new password.", "error");
+        return;
+    }
+    if (newPw.length < 8) {
+        showChangePasswordStatus("New password must be at least 8 characters.", "error");
+        return;
+    }
+    if (newPw !== confirmPw) {
+        showChangePasswordStatus("New passwords do not match.", "error");
+        return;
+    }
+    if (newPw === currentPw) {
+        showChangePasswordStatus("New password must differ from your current password.", "error");
+        return;
+    }
+
+    try {
+        if (changePasswordSaveBtn) {
+            changePasswordSaveBtn.disabled = true;
+            changePasswordSaveBtn.textContent = "Saving...";
+        }
+
+        const response = await fetch(`${API_URL}/users/${userId}/password`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ current_password: currentPw, new_password: newPw }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to update password.");
+        }
+
+        showChangePasswordStatus("Password updated successfully!", "success");
+        setTimeout(() => {
+            closeChangePasswordModal();
+        }, 800);
+    } catch (error) {
+        console.error("Change password failed:", error);
+        showChangePasswordStatus(error.message, "error");
+        if (changePasswordSaveBtn) {
+            changePasswordSaveBtn.disabled = false;
+            changePasswordSaveBtn.textContent = "Change Password";
+        }
+    }
+}
+
+if (changePasswordBtn) {
+    changePasswordBtn.addEventListener("click", openChangePasswordModal);
+}
+
+if (changePasswordCloseBtn) {
+    changePasswordCloseBtn.addEventListener("click", closeChangePasswordModal);
+}
+
+if (changePasswordCancelBtn) {
+    changePasswordCancelBtn.addEventListener("click", closeChangePasswordModal);
+}
+
+if (changePasswordModal) {
+    changePasswordModal.addEventListener("click", (e) => {
+        if (e.target === changePasswordModal) {
+            closeChangePasswordModal();
+        }
+    });
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && changePasswordModal?.classList.contains("open")) {
+        closeChangePasswordModal();
+    }
+});
+
+if (changePasswordForm) {
+    changePasswordForm.addEventListener("submit", handleChangePasswordSubmit);
+}
