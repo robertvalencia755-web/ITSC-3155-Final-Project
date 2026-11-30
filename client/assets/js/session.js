@@ -37,6 +37,13 @@ export function logOut() {
   return send("/auth/logout", { method: "POST" });
 }
 
+export function deleteAccount(userId, password) {
+  return send(`/users/${userId}`, {
+    method: "DELETE",
+    body: JSON.stringify({ password }),
+  });
+}
+
 // Where to go after signing in: ?next=/pages/... if it is a path on this site, else the profile.
 export function nextPage() {
   const next = new URLSearchParams(window.location.search).get("next");

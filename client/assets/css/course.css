@@ -191,6 +191,18 @@ main {
     margin: 0;
 }
 
+/* Professor name link */
+
+.professor-name-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.professor-name-link:hover {
+    color: #005035;
+    text-decoration: underline;
+}
+
 /* Student Reviews */
 
 .reviews-heading {

@@ -1,0 +1,277 @@
+@font-face {
+    font-family: 'Histora';
+    src: url('../fonts/HistoraRegular-6Ro2x.ttf') format('truetype');
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Histora', Arial, sans-serif;
+    background-color: #f4f6f5;
+    color: #333333;
+    margin: 0;
+    line-height: 1.5;
+}
+
+main {
+    max-width: 1100px;
+    width: 90%;
+    margin: 25px auto;
+}
+
+/* ── Professor Header ── */
+
+.professor-header {
+    background-color: white;
+    padding: 24px 28px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.professor-identity {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.professor-avatar-large {
+    width: 64px;
+    height: 64px;
+    min-width: 64px;
+    background-color: #e3eee9;
+    color: #005035;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    font-weight: bold;
+}
+
+.professor-dept {
+    color: #005035;
+    font-weight: bold;
+    margin: 0 0 5px;
+    font-size: 14px;
+}
+
+.professor-header h1 {
+    font-size: 27px;
+    margin: 0;
+}
+
+/* ── Favorite Button ── */
+
+.favorite-button {
+    background-color: white;
+    color: #005035;
+    border: 1px solid #005035;
+    padding: 10px 17px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.favorite-button:hover,
+.favorite-button.saved {
+    background-color: #005035;
+    color: white;
+}
+
+/* ── Page Layout ── */
+
+.professor-layout {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.right-column {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* ── Shared Card ── */
+
+.card-section {
+    background-color: white;
+    padding: 22px;
+    border-radius: 10px;
+}
+
+.card-section h2 {
+    color: #005035;
+    font-size: 20px;
+    margin: 0 0 4px;
+}
+
+.section-heading p {
+    color: #777777;
+    font-size: 13px;
+    margin: 0 0 18px;
+}
+
+/* ── Stats Grid ── */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.stat-card {
+    background-color: #f4f6f5;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.stat-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.stat-heading h3 {
+    font-size: 14px;
+    color: #555555;
+    margin: 0;
+}
+
+.stat-heading strong {
+    font-size: 23px;
+    color: #005035;
+}
+
+.stat-bar {
+    height: 7px;
+    background-color: #dddddd;
+    border-radius: 10px;
+    margin: 12px 0 8px;
+    overflow: hidden;
+}
+
+.stat-bar-fill {
+    height: 100%;
+    background-color: #005035;
+    border-radius: 10px;
+}
+
+.stat-card p {
+    color: #777777;
+    font-size: 12px;
+    margin: 0;
+}
+
+.review-count {
+    color: #777777;
+    font-size: 13px;
+    margin: 15px 0 0;
+}
+
+/* ── Course Cards ── */
+
+.course-card {
+    display: flex;
+    flex-direction: column;
+    background-color: #f4f6f5;
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid #e0e7e3;
+    border-left: 3px solid #005035;
+    text-decoration: none;
+    color: #333333;
+    margin-top: 12px;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+.course-card:first-child {
+    margin-top: 14px;
+}
+
+.course-card:hover {
+    background-color: #eaf0ed;
+    border-color: #b3a369;
+    border-left-color: #005035;
+}
+
+.course-code-label {
+    color: #005035;
+    font-size: 13px;
+    font-weight: bold;
+    margin: 0 0 4px;
+}
+
+.course-card h3 {
+    font-size: 15px;
+    margin: 0 0 10px;
+    color: #333333;
+}
+
+.rating-pill {
+    align-self: flex-start;
+    background-color: #f3eedc;
+    color: #8a7130;
+    border: 1px solid #e5d9b5;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.course-review-count {
+    color: #777777;
+    font-size: 12px;
+    margin: 0;
+}
+
+/* ── Misc ── */
+
+.loading-message,
+.empty-message {
+    color: #777777;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* ── Responsive ── */
+
+@media (max-width: 750px) {
+    main {
+        width: 92%;
+    }
+
+    .professor-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .professor-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 450px) {
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .professor-avatar-large {
+        width: 52px;
+        height: 52px;
+        min-width: 52px;
+        font-size: 24px;
+    }
+}

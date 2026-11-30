@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CourseLens - Professor</title>
+    <link rel="stylesheet" href="/assets/css/professor.css">
+    <link rel="stylesheet" href="/assets/css/header.css">
+</head>
+
+<body>
+
+    <header data-site-header>
+        <a href="/">
+            <img src="../assets/images/FInal CourseLen Logo Design.png" alt="CourseLens Logo">
+        </a>
+
+        <nav>
+            <a href="/">Home</a>
+            <a href="/pages/catalogue.html">Catalogue</a>
+            <a href="profile.html">Profile</a>
+        </nav>
+    </header>
+
+    <main>
+
+        <!-- Professor Header -->
+        <section class="professor-header">
+            <div class="professor-identity">
+                <div class="professor-avatar-large" id="professor-avatar">?</div>
+                <div>
+                    <p class="professor-dept" id="professor-department">Loading...</p>
+                    <h1 id="professor-name">Loading professor...</h1>
+                </div>
+            </div>
+
+            <button id="favorite-btn" class="favorite-button" aria-pressed="false">
+                ☆ Save Professor
+            </button>
+        </section>
+
+        <div class="professor-layout">
+
+            <!-- Left: Aggregate Stats -->
+            <section class="card-section">
+                <div class="section-heading">
+                    <h2>Overall Statistics</h2>
+                    <p>Aggregate across all courses taught</p>
+                </div>
+
+                <div id="professor-stats">
+                    <p class="loading-message">Loading statistics...</p>
+                </div>
+            </section>
+
+            <!-- Right Column -->
+            <div class="right-column">
+
+                <!-- Courses Taught -->
+                <section class="card-section">
+                    <h2>Courses Taught</h2>
+
+                    <div id="courses-list">
+                        <p class="loading-message">Loading courses...</p>
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <script type="module" src="/assets/js/header.js"></script>
+    <script type="module" src="/assets/js/professor-page.js"></script>
+
+</body>
+</html>

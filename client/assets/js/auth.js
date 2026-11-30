@@ -57,10 +57,14 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
 
   try {
+    let result;
     if (loginForm) {
-      await logIn(data.get("login").trim(), data.get("password"));
+      result = await logIn(data.get("login").trim(), data.get("password"));
     } else {
-      await signUp(data.get("email").trim(), data.get("username").trim(), data.get("password"));
+      result = await signUp(data.get("email").trim(), data.get("username").trim(), data.get("password"));
+    }
+    if (result && result.user_id) {
+      localStorage.setItem("current_user_id", String(result.user_id));
     }
     window.location.assign(nextPage());
   } catch (error) {

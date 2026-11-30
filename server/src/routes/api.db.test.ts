@@ -227,6 +227,54 @@ describe('professors, departments and users', () => {
     expect(checkFinal.status).toBe(200);
     expect(checkFinal.body.is_saved).toBe(false);
   });
+
+  it('deletes user account when password is confirmed and rejects invalid attempts', async () => {
+    // 1. Validation checks
+    const badId = await request(app).delete('/api/users/abc').send({ password: 'password123' });
+    expect(badId.status).toBe(400);
+
+    const missingPass = await request(app).delete('/api/users/99999').send({});
+    expect(missingPass.status).toBe(400);
+
+    const notFound = await request(app).delete('/api/users/99999').send({ password: 'password123' });
+    expect(notFound.status).toBe(404);
+
+    // 2. Create a temporary user to delete
+    const signupRes = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        email: 'to_delete@example.com',
+        username: 'to_delete_user',
+        password: 'password123',
+      });
+    expect(signupRes.status).toBe(201);
+    const newUserId = signupRes.body.user_id;
+
+    // 3. Reject wrong password
+    const wrongPassRes = await request(app)
+      .delete(`/api/users/${newUserId}`)
+      .send({ password: 'wrongpassword' });
+    expect(wrongPassRes.status).toBe(401);
+
+    // 4. Successful deletion with correct password
+    const deleteSuccessRes = await request(app)
+      .delete(`/api/users/${newUserId}`)
+      .send({ password: 'password123' });
+    expect(deleteSuccessRes.status).toBe(200);
+    expect(deleteSuccessRes.body.message).toBe('Account deleted successfully');
+
+    // 5. User should no longer exist in database
+    const userInDb = await db
+      .selectFrom('users')
+      .select('user_id')
+      .where('user_id', '=', newUserId)
+      .executeTakeFirst();
+    expect(userInDb).toBeUndefined();
+
+    // 6. GET /api/users/:id should return 404
+    const getDeleted = await request(app).get(`/api/users/${newUserId}`);
+    expect(getDeleted.status).toBe(404);
+  });
 });
 
 describe('POST /api/reviews', () => {

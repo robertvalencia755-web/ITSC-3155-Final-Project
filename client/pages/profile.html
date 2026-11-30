@@ -74,20 +74,34 @@
 
             <!-- Account Actions -->
             <div class="profile-actions">
-                <button type="button" class="btn btn-secondary">Change Password</button>
+                <button type="button" class="btn btn-secondary" id="change-password-btn">Change Password</button>
                 <button type="button" class="btn btn-secondary" id="logout-button">Log Out</button>
-                <button type="button" class="btn btn-danger">Delete Account</button>
+                <button type="button" class="btn btn-danger" id="delete-account-btn">Delete Account</button>
             </div>
         </section>
 
-        <!-- Saved Section -->
+        <!-- Saved Section (Tabbed) -->
         <section class="card-section">
-            <div class="section-heading">
-                <h2>Saved Courses</h2>
+            <div class="tabs-header-row">
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="courses">Saved Courses</button>
+                    <button class="tab-btn" data-tab="professors">Saved Professors</button>
+                </div>
+                <a id="saved-see-all-link" class="see-all-link" href="#" hidden>See All</a>
             </div>
 
-            <div class="item-grid" id="saved-courses-grid">
-                <p class="empty-section-message">Loading saved courses...</p>
+            <!-- Saved Courses Tab -->
+            <div class="tab-panel" id="tab-courses">
+                <div class="item-grid" id="saved-courses-grid">
+                    <p class="empty-section-message">Loading saved courses...</p>
+                </div>
+            </div>
+
+            <!-- Saved Professors Tab -->
+            <div class="tab-panel hidden" id="tab-professors">
+                <div id="saved-professors-grid" class="item-grid">
+                    <p class="empty-section-message">Loading saved professors...</p>
+                </div>
             </div>
         </section>
 
@@ -95,6 +109,7 @@
         <section class="card-section">
             <div class="section-heading">
                 <h2>Your Reviews</h2>
+                <a id="reviews-see-all-link" class="see-all-link" href="#" hidden>See All</a>
             </div>
 
             <div id="user-reviews-list">
@@ -150,6 +165,71 @@
                 <div class="modal-actions">
                     <button type="button" class="btn btn-secondary" id="edit-field-cancel-btn">Cancel</button>
                     <button type="submit" class="btn" id="edit-field-save-btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div class="modal-backdrop" id="change-password-modal" role="dialog" aria-modal="true" aria-labelledby="change-password-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="change-password-title">Change Password</h3>
+                <button type="button" class="modal-close-btn" id="change-password-close-btn" aria-label="Close modal">&times;</button>
+            </div>
+
+            <form id="change-password-form">
+                <div class="form-group">
+                    <label for="current-password-input">Current Password</label>
+                    <input type="password" id="current-password-input" class="modal-input" placeholder="Enter your current password" required autocomplete="current-password">
+                </div>
+
+                <div class="form-group">
+                    <label for="new-password-input">New Password</label>
+                    <input type="password" id="new-password-input" class="modal-input" placeholder="At least 8 characters" required autocomplete="new-password">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm-password-input">Confirm New Password</label>
+                    <input type="password" id="confirm-password-input" class="modal-input" placeholder="Re-enter new password" required autocomplete="new-password">
+                </div>
+
+                <p style="text-align:center;font-size:13px;margin:0 0 12px">
+                    <a href="auth/forgot-password.html" style="color:#005035;text-decoration:none;">Forgot your password?</a>
+                </p>
+
+                <div class="upload-status" id="change-password-status"></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="change-password-cancel-btn">Cancel</button>
+                    <button type="submit" class="btn" id="change-password-save-btn">Change Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Account Modal -->
+    <div class="modal-backdrop" id="delete-account-modal" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="delete-account-title">Delete Account</h3>
+                <button type="button" class="modal-close-btn" id="delete-modal-close-btn" aria-label="Close modal">&times;</button>
+            </div>
+
+            <form id="delete-account-form">
+                <p style="text-align: left; color: #555; font-size: 14px; margin-top: 0; margin-bottom: 16px; line-height: 1.4;">
+                    Are you sure you want to delete your account? This action cannot be undone. Please enter your password to confirm.
+                </p>
+
+                <div class="form-group">
+                    <label for="delete-password-input">Password</label>
+                    <input type="password" id="delete-password-input" class="modal-input" placeholder="Enter your password" required autocomplete="current-password">
+                </div>
+
+                <div class="upload-status" id="delete-account-status"></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="delete-modal-cancel-btn">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="confirm-delete-btn">Confirm Delete</button>
                 </div>
             </form>
         </div>
