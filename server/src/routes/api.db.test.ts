@@ -169,3 +169,138 @@ describe('POST /api/reviews', () => {
     expect(response.body).toEqual({ error: 'Bad request' });
   });
 });
+
+describe('POST /api/courses', () => {
+  const createdCourseIds: number[] = [];
+
+  afterAll(async () => {
+    if (createdCourseIds.length > 0) {
+      await db
+        .deleteFrom('courses')
+        .where('course_id', 'in', createdCourseIds)
+        .execute();
+    }
+  });
+
+  async function getDepartmentId(name: string): Promise<number> {
+    const department = await db
+      .selectFrom('departments')
+      .select('department_id')
+      .where('department_name', '=', name)
+      .executeTakeFirstOrThrow();
+
+    return department.department_id;
+  }
+
+  it('successfully adds a new course', async () => {
+    const departmentId = await getDepartmentId('Computer Science');
+
+    const response = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'ITSC 4998',
+        course_name: 'Test Course Addition',
+        department_id: departmentId,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      course_code: 'ITSC 4998',
+      course_name: 'Test Course Addition',
+      department_id: departmentId,
+    });
+
+    createdCourseIds.push(response.body.course_id);
+  });
+
+  it('rejects missing course information', async () => {
+    const response = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: '',
+        course_name: 'Incomplete Course',
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects an invalid department ID', async () => {
+    const response = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'ITSC 4997',
+        course_name: 'Invalid Department Course',
+        department_id: -1,
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects a department that does not exist', async () => {
+    const response = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'ITSC 4996',
+        course_name: 'Nonexistent Department Course',
+        department_id: 99999,
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('Department not found');
+  });
+
+  it('rejects duplicate courses in the same department', async () => {
+    const departmentId = await getDepartmentId('Computer Science');
+
+    const first = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'ITSC 4995',
+        course_name: 'Duplicate Test Course',
+        department_id: departmentId,
+      });
+
+    expect(first.status).toBe(201);
+    createdCourseIds.push(first.body.course_id);
+
+    const duplicate = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'itsc 4995',
+        course_name: 'Another Duplicate Test Course',
+        department_id: departmentId,
+      });
+
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error).toBe(
+      'A course with this code already exists in this department'
+    );
+  });
+
+  it('allows the same course code in a different department', async () => {
+    const computerScienceId = await getDepartmentId('Computer Science');
+    const mathId = await getDepartmentId('Mathematics and Statistics');
+
+    const first = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'TEST 4994',
+        course_name: 'Computer Science Test Course',
+        department_id: computerScienceId,
+      });
+
+    expect(first.status).toBe(201);
+    createdCourseIds.push(first.body.course_id);
+
+    const second = await request(app)
+      .post('/api/courses')
+      .send({
+        course_code: 'TEST 4994',
+        course_name: 'Mathematics Test Course',
+        department_id: mathId,
+      });
+
+    expect(second.status).toBe(201);
+    createdCourseIds.push(second.body.course_id);
+  });
+});
