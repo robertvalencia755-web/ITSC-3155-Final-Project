@@ -1,0 +1,238 @@
+
+const API_URL = "http://localhost:3000/api";
+
+const professorId = new URLSearchParams(window.location.search).get("id");
+
+const professorName    = document.getElementById("professor-name");
+const professorDept    = document.getElementById("professor-department");
+const professorAvatar  = document.getElementById("professor-avatar");
+const professorStats   = document.getElementById("professor-stats");
+const coursesList      = document.getElementById("courses-list");
+const favoriteBtn      = document.getElementById("favorite-btn");
+
+if (!professorId || !/^\d+$/.test(professorId)) {
+    showPageError("Invalid or missing professor ID.");
+    if (favoriteBtn) favoriteBtn.disabled = true;
+} else {
+    loadProfessorPage();
+    initFavoriteButton();
+}
+
+function showPageError(message) {
+    professorName.textContent   = message;
+    professorDept.textContent   = "";
+    professorAvatar.textContent = "?";
+    professorStats.textContent  = message;
+    coursesList.textContent     = message;
+}
+
+async function loadProfessorPage() {
+    try {
+        const response = await fetch(`${API_URL}/professors/${professorId}`);
+
+        if (!response.ok) {
+            throw new Error(
+                response.status === 404
+                    ? "Professor not found."
+                    : "Failed to load professor information."
+            );
+        }
+
+        const professor = await response.json();
+
+        displayProfessorHeader(professor);
+        displayStats(professor);
+        displayCourses(professor.courses);
+
+        document.title = `CourseLens - ${professor.name}`;
+    } catch (error) {
+        console.error("Error loading professor page:", error);
+        showPageError(error.message || "Unable to load professor.");
+    }
+}
+
+// Header: avatar initial, name, department
+function displayProfessorHeader(professor) {
+    professorName.textContent   = professor.name;
+    professorDept.textContent   = professor.department_name || "";
+    professorAvatar.textContent = professor.name.charAt(0).toUpperCase();
+}
+
+// Aggregate stat cards (overall across all courses)
+function displayStats(professor) {
+    professorStats.replaceChildren();
+
+    const reviewCount = Number(professor.review_count) || 0;
+
+    if (reviewCount === 0) {
+        const msg = document.createElement("p");
+        msg.className = "empty-message";
+        msg.textContent = "No reviews have been submitted for this professor yet.";
+        professorStats.appendChild(msg);
+        return;
+    }
+
+    const stats = [
+        {
+            title:       "Overall Rating",
+            value:       formatRating(professor.avg_rating),
+            description: "Average student rating",
+            percentage:  getPercentage(professor.avg_rating, 5),
+        },
+        {
+            title:       "Difficulty",
+            value:       formatRating(professor.avg_difficulty),
+            description: "Average difficulty",
+            percentage:  getPercentage(professor.avg_difficulty, 5),
+        },
+        {
+            title:       "Weekly Workload",
+            value:       professor.avg_time_commitment == null
+                             ? "N/A"
+                             : `${Number(professor.avg_time_commitment).toFixed(1)} hrs`,
+            description: "Average weekly time commitment",
+            percentage:  null,
+        },
+        {
+            title:       "Usefulness",
+            value:       formatRating(professor.avg_usefulness),
+            description: "Average usefulness rating",
+            percentage:  getPercentage(professor.avg_usefulness, 5),
+        },
+    ];
+
+    const grid = document.createElement("div");
+    grid.className = "stats-grid";
+
+    stats.forEach((stat) => {
+        const card = document.createElement("div");
+        card.className = "stat-card";
+
+        const heading = document.createElement("div");
+        heading.className = "stat-heading";
+
+        const title = document.createElement("h3");
+        title.textContent = stat.title;
+
+        const value = document.createElement("strong");
+        value.textContent = stat.value;
+
+        heading.append(title, value);
+        card.appendChild(heading);
+
+        if (stat.percentage !== null) {
+            const bar = document.createElement("div");
+            bar.className = "stat-bar";
+
+            const fill = document.createElement("div");
+            fill.className = "stat-bar-fill";
+            fill.style.width = `${stat.percentage}%`;
+
+            bar.appendChild(fill);
+            card.appendChild(bar);
+        }
+
+        const desc = document.createElement("p");
+        desc.textContent = stat.description;
+        card.appendChild(desc);
+
+        grid.appendChild(card);
+    });
+
+    professorStats.appendChild(grid);
+
+    const countNote = document.createElement("p");
+    countNote.className = "review-count";
+    countNote.textContent = `Based on ${reviewCount} student review${reviewCount === 1 ? "" : "s"}`;
+    professorStats.appendChild(countNote);
+}
+
+// List of courses this professor teaches, each linking to the course page
+function displayCourses(courses) {
+    coursesList.replaceChildren();
+
+    if (!courses || courses.length === 0) {
+        const msg = document.createElement("p");
+        msg.className = "empty-message";
+        msg.textContent = "No courses are listed for this professor.";
+        coursesList.appendChild(msg);
+        return;
+    }
+
+    courses.forEach((course) => {
+        const card = document.createElement("a");
+        card.className = "course-card";
+        card.href = `/pages/course.html?id=${encodeURIComponent(course.course_id)}`;
+
+        const code = document.createElement("p");
+        code.className = "course-code-label";
+        code.textContent = course.course_code;
+
+        const name = document.createElement("h3");
+        name.textContent = course.course_name;
+
+        const ratingPill = document.createElement("div");
+        ratingPill.className = "rating-pill";
+        ratingPill.textContent =
+            course.avg_rating == null
+                ? "No ratings yet"
+                : `${Number(course.avg_rating).toFixed(1)} / 5 ★`;
+
+        const reviewsNote = document.createElement("p");
+        reviewsNote.className = "course-review-count";
+        reviewsNote.textContent =
+            `${Number(course.review_count) || 0} review${Number(course.review_count) === 1 ? "" : "s"}`;
+
+        card.append(code, name, ratingPill, reviewsNote);
+        coursesList.appendChild(card);
+    });
+}
+
+function formatRating(value) {
+    return value == null ? "N/A" : `${Number(value).toFixed(1)} / 5`;
+}
+
+function getPercentage(value, max) {
+    if (value == null) return null;
+    return Math.min(100, Math.max(0, (Number(value) / max) * 100));
+}
+
+// ── Favorite / Save professor ─────────────────────────────────────────────────
+
+function getSavedProfessors() {
+    try {
+        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        return Array.isArray(stored) ? stored : [];
+    } catch {
+        return [];
+    }
+}
+
+function setSavedProfessors(list) {
+    localStorage.setItem("savedProfessors", JSON.stringify(list));
+}
+
+function updateFavoriteButton(saved) {
+    if (!favoriteBtn) return;
+    favoriteBtn.textContent  = saved ? "★ Saved" : "☆ Save Professor";
+    favoriteBtn.classList.toggle("saved", saved);
+    favoriteBtn.setAttribute("aria-pressed", String(saved));
+}
+
+function initFavoriteButton() {
+    if (!favoriteBtn) return;
+
+    const saved = getSavedProfessors().includes(professorId);
+    updateFavoriteButton(saved);
+
+    favoriteBtn.addEventListener("click", () => {
+        let list = getSavedProfessors();
+        if (list.includes(professorId)) {
+            list = list.filter((id) => id !== professorId);
+        } else {
+            list.push(professorId);
+        }
+        setSavedProfessors(list);
+        updateFavoriteButton(list.includes(professorId));
+    });
+}

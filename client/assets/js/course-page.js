@@ -94,8 +94,13 @@ function displayProfessors(professors) {
 
         const information = document.createElement("div");
 
+        const nameLink = document.createElement("a");
+        nameLink.href = `/pages/professor.html?id=${encodeURIComponent(professor.professor_id)}`;
+        nameLink.className = "professor-name-link";
+        nameLink.textContent = professor.name;
+
         const name = document.createElement("h3");
-        name.textContent = professor.name;
+        name.appendChild(nameLink);
 
         const description = document.createElement("p");
         description.textContent = "Course instructor";

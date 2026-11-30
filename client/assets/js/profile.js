@@ -33,8 +33,9 @@ const uploadDropZone = document.querySelector("#upload-drop-zone");
 const avatarPreviewImg = document.querySelector("#avatar-preview-img");
 const uploadStatus = document.querySelector("#upload-status");
 
-const savedCoursesGrid = document.querySelector("#saved-courses-grid");
-const userReviewsList = document.querySelector("#user-reviews-list");
+const savedCoursesGrid    = document.querySelector("#saved-courses-grid");
+const savedProfessorsGrid = document.querySelector("#saved-professors-grid");
+const userReviewsList     = document.querySelector("#user-reviews-list");
 
 const deleteAccountBtn = document.querySelector("#delete-account-btn");
 const deleteAccountModal = document.querySelector("#delete-account-modal");
@@ -677,10 +678,111 @@ async function loadUserReviews() {
     }
 }
 
+// Fetch and render saved professors (IDs from localStorage → API)
+async function loadSavedProfessors() {
+    if (!savedProfessorsGrid) return;
+
+    let savedIds = [];
+    try {
+        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        savedIds = Array.isArray(stored) ? stored : [];
+    } catch {
+        savedIds = [];
+    }
+
+    savedProfessorsGrid.replaceChildren();
+
+    if (savedIds.length === 0) {
+        const emptyMsg = document.createElement("p");
+        emptyMsg.className = "empty-section-message";
+        emptyMsg.textContent = "No saved professors yet. Visit a professor's page to save them here.";
+        savedProfessorsGrid.appendChild(emptyMsg);
+        return;
+    }
+
+    try {
+        const professors = await Promise.all(
+            savedIds.map((id) =>
+                fetch(`${API_URL}/professors/${id}`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .catch(() => null)
+            )
+        );
+
+        const valid = professors.filter(Boolean);
+
+        if (valid.length === 0) {
+            const emptyMsg = document.createElement("p");
+            emptyMsg.className = "empty-section-message";
+            emptyMsg.textContent = "Could not load saved professors. Please try again later.";
+            savedProfessorsGrid.appendChild(emptyMsg);
+            return;
+        }
+
+        valid.forEach((professor) => {
+            const card = document.createElement("a");
+            card.className = "course-card professor-card";
+            card.href = `/pages/professor.html?id=${encodeURIComponent(professor.professor_id)}`;
+
+            const avatar = document.createElement("div");
+            avatar.className = "prof-card-avatar";
+            avatar.textContent = professor.name.charAt(0).toUpperCase();
+
+            const info = document.createElement("div");
+            info.className = "prof-card-info";
+
+            const dept = document.createElement("span");
+            dept.className = "dept";
+            dept.textContent = professor.department_name || "";
+
+            const name = document.createElement("h3");
+            name.textContent = professor.name;
+
+            info.append(dept, name);
+
+            const ratingPill = document.createElement("div");
+            ratingPill.className = "rating-pill";
+            ratingPill.textContent =
+                professor.avg_rating == null
+                    ? "No ratings yet"
+                    : `${Number(professor.avg_rating).toFixed(1)} / 5 ★`;
+
+            card.append(avatar, info, ratingPill);
+            savedProfessorsGrid.appendChild(card);
+        });
+    } catch (error) {
+        console.error("Error loading saved professors:", error);
+        savedProfessorsGrid.replaceChildren();
+        const errorMsg = document.createElement("p");
+        errorMsg.className = "empty-section-message";
+        errorMsg.textContent = "Unable to load saved professors at this time.";
+        savedProfessorsGrid.appendChild(errorMsg);
+    }
+}
+
 // Initialize profile data
 loadUserProfile();
 loadSavedCourses();
+loadSavedProfessors();
 loadUserReviews();
+
+// ── Tab switching (Saved Courses / Saved Professors) ─────────────────────────
+
+const tabButtons = document.querySelectorAll(".tab-btn");
+const tabPanels  = document.querySelectorAll(".tab-panel");
+
+tabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        tabPanels.forEach((p) => p.classList.add("hidden"));
+
+        btn.classList.add("active");
+        const panel = document.getElementById(`tab-${target}`);
+        if (panel) panel.classList.remove("hidden");
+    });
+});
 
 // ── Change Password Modal Logic ──────────────────────────────────────────────
 
