@@ -1,27 +1,27 @@
 
-<!-- test comment -->
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CourseLens | Find Your Next Course</title>
-    <link rel="stylesheet" href="/assets/css/home.css">
-    <link rel="stylesheet" href="/assets/css/header.css">
+    <link rel="stylesheet" href="./assets/css/home.css">
+    <link rel="stylesheet" href="./assets/css/header.css">
 </head>
 <body>
 
     <!-- Navigation -->
     <header class="navbar" data-site-header>
-        <a href="/" class="logo">
-    <i data-lucide="search"></i>
-    <span>CourseLens</span>
-</a>
+        <a href="./index.html" class="logo">
+            <i data-lucide="search"></i>
+            <span>CourseLens</span>
+        </a>
 
         <nav aria-label="Main navigation">
-            <a href="/">Home</a>
-            <a href="/pages/catalogue.html">Catalogue</a>
-            <a href="#about">About</a>
-            <a href="pages/profile.html">Profile</a>
+            <a href="./index.html">Home</a>
+            <a href="./pages/catalogue.html">Catalogue</a>
+            <a href="./pages/about.html">About</a>
+            <a href="./pages/profile.html">Profile</a>
         </nav>
     </header>
 
@@ -39,31 +39,31 @@
                 <label class="sr-only" for="course-search">
                     Search for courses or professors
                 </label>
+
                 <i data-lucide="search" class="search-icon"></i>
+
                 <input
                     id="course-search"
                     type="search"
                     placeholder="Search by course, code, or professor"
                 >
+
                 <button type="submit">Search</button>
             </form>
         </section>
 
-
-<!-- Search Results Section -->
-<section
-    class="search-results"
-    id="search-results"
-    aria-label="Course search results"
-    aria-live="polite"
-    hidden
->
-    <h2 id="results-heading">Search Results</h2>
-
-    <p id="results-count"></p>
-
-    <div id="results-list" class="results-list"></div>
-</section>
+        <!-- Search Results Section -->
+        <section
+            class="search-results"
+            id="search-results"
+            aria-label="Course search results"
+            aria-live="polite"
+            hidden
+        >
+            <h2 id="results-heading">Search Results</h2>
+            <p id="results-count"></p>
+            <div id="results-list" class="results-list"></div>
+        </section>
 
         <!-- Features Section -->
         <section class="features">
@@ -75,7 +75,7 @@
 
             <div class="feature-grid">
 
-                <a href="/pages/catalogue.html" class="feature-card">
+                <a href="./pages/catalogue.html" class="feature-card">
                     <i data-lucide="book-open" class="feature-icon"></i>
                     <h3>Browse Courses</h3>
                     <p>
@@ -85,7 +85,7 @@
                     <span class="arrow" aria-hidden="true">→</span>
                 </a>
 
-                <a href="/pages/course.html" class="feature-card">
+                <a href="./pages/course.html" class="feature-card">
                     <i data-lucide="message-square" class="feature-icon"></i>
                     <h3>Student Reviews</h3>
                     <p>
@@ -107,6 +107,21 @@
 
             </div>
         </section>
+
+        <!-- Team Pictures Section -->
+        <section class="team-section">
+            <h2>Meet the CourseLens Team</h2>
+
+            <div class="team-gallery">
+                <img src="./assets/images/Jarius.jpg" alt="Jarius, CourseLens team member">
+                <img src="./assets/images/Akira.jpg" alt="Akira, CourseLens team member">
+                <img src="./assets/images/Anastasiia.jpg" alt="Anastasiia, CourseLens team member">
+                <img src="./assets/images/Robert.jpg" alt="Robert, CourseLens team member">
+                <img src="./assets/images/Connor.jpg" alt="Connor, CourseLens team member">
+                <img src="./assets/images/Cadence.jpg" alt="Cadence, CourseLens team member">
+            </div>
+        </section>
+
     </main>
 
     <!-- Footer -->
@@ -114,27 +129,27 @@
         <div class="footer-content">
 
             <div class="footer-brand">
-                <a href="/" class="footer-logo">
-    <img
-        src="/assets/images/FInal CourseLen Logo Design.png"
-        alt="CourseLens Home"
-    >
-</a>
+                <a href="./index.html" class="footer-logo">
+                    <img
+                        src="./assets/images/FInal CourseLen Logo Design.png"
+                        alt="CourseLens Home"
+                    >
+                </a>
                 <p>Making course discovery easier.</p>
             </div>
 
             <div class="footer-links">
                 <h4>Quick Links</h4>
-                <a href="/">Home</a>
-                <a href="/pages/catalogue.html">Catalogue</a>
-                <a href="/pages/about.html">About</a>
+                <a href="./index.html">Home</a>
+                <a href="./pages/catalogue.html">Catalogue</a>
+                <a href="./pages/about.html">About</a>
             </div>
 
             <div class="footer-links">
                 <h4>Explore</h4>
-                <a href="/pages/catalogue.html">Courses</a>
-                <a href="/pages/course.html">Student Reviews</a>
-                <a href="pages/profile.html">Profile</a>
+                <a href="./pages/catalogue.html">Courses</a>
+                <a href="./pages/course.html">Student Reviews</a>
+                <a href="./pages/profile.html">Profile</a>
             </div>
 
         </div>
@@ -144,7 +159,8 @@
         </div>
     </footer>
 
-<script type="module" src="/assets/js/home.js"></script>
-<script type="module" src="/assets/js/header.js"></script>
+    <script type="module" src="./assets/js/home.js"></script>
+    <script type="module" src="./assets/js/header.js"></script>
+
 </body>
 </html>
