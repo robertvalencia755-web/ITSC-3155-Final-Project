@@ -11,6 +11,17 @@ export interface UsersTable {
   profile_picture: ColumnType<string, string | undefined, string>;
   saved_courses: ColumnType<number[], number[] | undefined, number[]>;
   is_admin: Generated<boolean>;
+  uncc_email: ColumnType<string | null, string | null | undefined, string | null>;
+  uncc_verified_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+}
+
+export interface UnccVerificationsTable {
+  user_id: number;
+  uncc_email: string;
+  code_hash: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  expires_at: Date;
 }
 
 export interface SessionsTable {
@@ -64,6 +75,7 @@ export interface ReviewsTable {
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
+  uncc_verifications: UnccVerificationsTable;
   departments: DepartmentsTable;
   professors: ProfessorsTable;
   courses: CoursesTable;

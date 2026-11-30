@@ -121,17 +121,21 @@ another port can call the API and send the session cookie.
 | `POST /api/auth/signup` | creates an account from `{ email, username, password }`, signs it in, 201 | Sign Up |
 | `POST /api/auth/login` | signs in with `{ login, password }`, where `login` is an email or a username; 401 `Incorrect email, username or password` otherwise | Log In |
 | `POST /api/auth/logout` | ends the session, 204 | Profile |
-| `GET /api/auth/me` | the signed-in `user_id`, `username`, `email`, `created_at`, or 401 | Profile, any page that needs to know |
+| `GET /api/auth/me` | the signed-in `user_id`, `username`, `email`, `created_at`, `uncc_verified`, or 401 | Profile, any page that needs to know |
+| `GET /api/auth/uncc` | the signed-in user's `verified`, `uncc_email`, `verified_at`, and `pending` code (`uncc_email`, `expires_at`) or `null` | |
+| `POST /api/auth/uncc/start` | emails a 6-digit code to `{ email }` (must be `@charlotte.edu` or `@uncc.edu`), 202; 409 if another account has that address, 429 within a minute of the last code | |
+| `POST /api/auth/uncc/confirm` | checks `{ code }`; on a match links the address and marks the account verified | |
+| `DELETE /api/auth/uncc` | unlinks the address and removes the verified status, 204 | |
 | `GET /api/courses` | every course with department and review averages | Catalogue, Home |
 | `GET /api/courses?q=okafor` | courses whose code, name, professor or a review skill matches | Catalogue search |
 | `GET /api/courses?department_id=1&professor_id=2` | filters, combinable with `q` | Catalogue filters |
 | `GET /api/courses/:id` | one course, its averages, and each professor who teaches it with their averages for it | Course page |
-| `GET /api/courses/:id/reviews` | reviews, newest first, with `username` and `professor_name`; add `?professor_id=` for one section | Course page |
+| `GET /api/courses/:id/reviews` | reviews, newest first, with `username`, `uncc_verified` and `professor_name`; add `?professor_id=` for one section | Course page |
 | `GET /api/professors` | every professor with averages; `?q=` and `?department_id=` filter | Catalogue |
 | `GET /api/professors/:id` | one professor and the courses they teach | Course page links |
 | `GET /api/professors/:id/reviews` | that professor's reviews across courses | |
 | `GET /api/departments` | departments for filter dropdowns | Catalogue |
-| `GET /api/users/:id` | `user_id`, `username`, `created_at`, `review_count` (never email or password) | Profile |
+| `GET /api/users/:id` | `user_id`, `username`, `created_at`, `uncc_verified`, `review_count` (never email or password) | Profile |
 | `GET /api/users/:id/reviews` | the user's reviews with course and professor names | Profile |
 | `POST /api/reviews` | creates a review as the signed-in user, 201; 401 when signed out | review form |
 
@@ -177,6 +181,26 @@ The author is always the signed-in user. A `user_id` in the body is ignored.
 Open the frontend at `http://localhost:<port>`, not `http://127.0.0.1:<port>`. The cookie belongs
 to `localhost`, and the browser will not send it from a page on `127.0.0.1`.
 
+### UNCC student verification
+
+A user proves they are a UNC Charlotte student by confirming a code sent to their school email.
+
+```
+enter @charlotte.edu address -> POST /api/auth/uncc/start   -> 6-digit code emailed, good 15 min
+enter the code               -> POST /api/auth/uncc/confirm -> users.uncc_verified_at set
+```
+
+1. Only the SHA-256 hash of the code is stored (`uncc_verifications` table). Five wrong codes
+   throw it away, and a new code can be requested once a minute.
+2. One UNCC address can be linked to only one account.
+3. Verified users get `uncc_verified: true` on `/api/auth/me`, their public profile, and their
+   reviews, for the frontend to show as a Verified badge.
+4. To limit a route to verified students, put `requireUnccVerified` after `requireAuth`
+   (both in `server/src/auth/session.ts`). It returns 403 otherwise. No route uses it yet.
+5. There is no mail provider yet: `server/src/auth/mailer.ts` prints each email to the server
+   console. Outside production the API also returns the code as `dev_code`, so the flow can be
+   tested locally without reading logs.
+
 Sign-up rules: a valid email (stored lowercase), a username of 3 to 30 letters, numbers or
 underscores (unique ignoring case), and a password of 8 to 128 characters.
 
@@ -190,7 +214,7 @@ All professors, users and reviews are made up. Every seeded account uses the pas
 
 | Username | Email |
 |---|---|
-| `maya_cs` | maya@example.com |
+| `maya_cs` | maya@example.com (verified UNCC student, maya.cs@charlotte.edu) |
 | `jordan_transfer` | jordan@example.com |
 | `priya_reviews` | priya@example.com |
 | `demo_user` | demo@example.com |
@@ -208,6 +232,7 @@ erDiagram
     courses ||--o{ professor_courses : "assigned to"
     users ||--o{ reviews : writes
     users ||--o{ sessions : "signed in as"
+    users ||--o| uncc_verifications : "pending code"
     professor_courses ||--o{ reviews : "reviewed for"
 ```
 
@@ -217,8 +242,9 @@ erDiagram
 | `professors` | Professors and the department they belong to |
 | `courses` | Course code and name, unique per department |
 | `professor_courses` | Which professor teaches which course |
-| `users` | Accounts (username, email, password hash) |
+| `users` | Accounts (username, email, password hash, linked UNCC email and when it was verified) |
 | `sessions` | Signed-in browsers: token hash, user, expiry |
+| `uncc_verifications` | At most one pending UNCC code per user: address, code hash, attempts, expiry |
 | `reviews` | One user's review of one course taught by one professor |
 
 A review must point at a professor and course pair that exists in `professor_courses`.

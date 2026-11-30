@@ -144,7 +144,7 @@ router.get('/:id/reviews', async (req, res) => {
       .innerJoin('users as u', 'u.user_id', 'r.user_id')
       .innerJoin('professors as p', 'p.professor_id', 'r.professor_id')
       .selectAll('r')
-      .select(['u.username', 'p.name as professor_name'])
+      .select(['u.username', 'p.name as professor_name', sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified')])
       .where('r.course_id', '=', courseId)
       .orderBy('r.date_written', 'desc')
       .orderBy('r.review_id', 'desc');

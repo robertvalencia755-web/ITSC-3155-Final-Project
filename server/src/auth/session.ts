@@ -14,6 +14,8 @@ export interface SessionUser {
   email: string;
   created_at: Date;
   is_admin: boolean;
+  // True once the user has confirmed a @charlotte.edu or @uncc.edu address.
+  uncc_verified: boolean;
 }
 
 declare global {
@@ -94,7 +96,14 @@ export async function loadUser(req: Request, _res: Response, next: NextFunction)
     const user = await db
       .selectFrom('sessions as s')
       .innerJoin('users as u', 'u.user_id', 's.user_id')
-      .select(['u.user_id', 'u.username', 'u.email', 'u.created_at', 'u.is_admin'])
+      .select([
+        'u.user_id',
+        'u.username',
+        'u.email',
+        'u.created_at',
+        'u.is_admin',
+        sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified'),
+      ])
       .where('s.token_hash', '=', hashToken(token))
       .where('s.expires_at', '>', sql<Date>`now()`)
       .executeTakeFirst();
@@ -129,5 +138,14 @@ export function requireAdmin(
     return;
   }
 
+  next();
+}
+
+// Put after requireAuth on any route only verified UNC Charlotte students may use.
+export function requireUnccVerified(req: Request, res: Response, next: NextFunction): void {
+  if (!req.user?.uncc_verified) {
+    res.status(403).json({ error: 'Verify your UNC Charlotte email on your profile first' });
+    return;
+  }
   next();
 }

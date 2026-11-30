@@ -24,6 +24,7 @@ router.get('/:id', async (req, res) => {
         'u.profile_picture',
         'u.saved_courses',
         'u.created_at',
+        sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified'),
         sql<number>`count(r.review_id)::int`.as('review_count'),
       ])
       .where('u.user_id', '=', userId)
@@ -55,9 +56,18 @@ router.get('/:id/account', async (req, res) => {
 
   try {
     const user = await db
-      .selectFrom('users')
-      .select(['user_id', 'username', 'email', 'profile_picture', 'saved_courses', 'created_at'])
-      .where('user_id', '=', userId)
+      .selectFrom('users as u')
+      .select([
+        'u.user_id',
+        'u.username',
+        'u.email',
+        'u.profile_picture',
+        'u.saved_courses',
+        'u.created_at',
+        'u.uncc_email',
+        sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified'),
+      ])
+      .where('u.user_id', '=', userId)
       .executeTakeFirst();
 
     if (!user) {

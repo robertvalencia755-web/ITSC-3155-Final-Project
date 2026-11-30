@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
 
@@ -110,7 +111,7 @@ router.get('/:id/reviews', async (req, res) => {
       .innerJoin('users as u', 'u.user_id', 'r.user_id')
       .innerJoin('courses as c', 'c.course_id', 'r.course_id')
       .selectAll('r')
-      .select(['u.username', 'c.course_code', 'c.course_name'])
+      .select(['u.username', 'c.course_code', 'c.course_name', sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified')])
       .where('r.professor_id', '=', professorId)
       .orderBy('r.date_written', 'desc')
       .orderBy('r.review_id', 'desc')
