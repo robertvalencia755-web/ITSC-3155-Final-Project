@@ -39,7 +39,8 @@ const professors = [
 const SEED_PASSWORD = 'password123';
 
 const users = [
-  { username: 'maya_cs', email: 'maya@example.com' },
+  // maya_cs is a verified UNCC student, so the Verified badge shows up in local data.
+  { username: 'maya_cs', email: 'maya@example.com', uncc_email: 'maya.cs@charlotte.edu' },
   { username: 'jordan_transfer', email: 'jordan@example.com' },
   { username: 'priya_reviews', email: 'priya@example.com' },
   { username: 'demo_user', email: 'demo@example.com' },
@@ -136,7 +137,7 @@ async function main() {
   await db.transaction().execute(async (trx) => {
     // Clear existing rows so the script can be run more than once.
     await sql`
-      TRUNCATE TABLE sessions, reviews, professor_courses, courses, professors, departments, users
+      TRUNCATE TABLE sessions, uncc_verifications, reviews, professor_courses, courses, professors, departments, users
       RESTART IDENTITY CASCADE
     `.execute(trx);
 
@@ -198,6 +199,8 @@ async function main() {
             username: user.username,
             email: user.email,
             password_hash: await hashPassword(SEED_PASSWORD),
+            uncc_email: user.uncc_email ?? null,
+            uncc_verified_at: user.uncc_email ? new Date() : null,
             saved_courses:
               user.username === 'maya_cs'
                 ? [

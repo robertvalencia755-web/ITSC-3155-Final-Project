@@ -57,7 +57,7 @@ router.post('/signup', async (req, res, next) => {
       .executeTakeFirstOrThrow();
 
     await startSession(res, user.user_id);
-    res.status(201).json(user);
+    res.status(201).json({ ...user, uncc_verified: false });
   } catch (error) {
     // Two sign-ups for the same name at the same moment: the second hits the unique constraint.
     if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
@@ -88,12 +88,12 @@ router.post('/login', async (req, res, next) => {
   try {
     const value = login.trim();
     const user = await db
-      .selectFrom('users')
-      .select(['user_id', 'username', 'email', 'created_at', 'password_hash'])
+      .selectFrom('users as u')
+      .select(['u.user_id', 'u.username', 'u.email', 'u.created_at', 'u.password_hash', sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified')])
       .where(
         value.includes('@')
-          ? (eb) => eb('email', '=', normalizeEmail(value))
-          : (eb) => eb(sql`lower(username)`, '=', value.toLowerCase())
+          ? (eb) => eb('u.email', '=', normalizeEmail(value))
+          : (eb) => eb(sql`lower(u.username)`, '=', value.toLowerCase())
       )
       .executeTakeFirst();
 
