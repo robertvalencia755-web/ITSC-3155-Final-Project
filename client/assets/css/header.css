@@ -1,4 +1,5 @@
 
+
 /* CourseLens Universal Header */
 
 @font-face {
@@ -10,13 +11,14 @@
 }
 
 header[data-site-header] {
-    background: #005035;
+    background: #ffffff;
     min-height: 80px;
     padding: 15px 4%;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 24px;
+    border-bottom: 2px solid #005035;
 }
 
 header[data-site-header] .site-logo {
@@ -26,7 +28,7 @@ header[data-site-header] .site-logo {
 }
 
 header[data-site-header] .site-logo img {
-    width: 180px;
+    width: 260px;
     max-width: 100%;
     height: auto;
     display: block;
@@ -40,7 +42,7 @@ header[data-site-header] nav {
 }
 
 header[data-site-header] nav a {
-    color: #ffffff;
+    color: #005035;
     text-decoration: none;
     font-family: "Historia", Arial, sans-serif;
     font-size: 20px;
@@ -55,7 +57,7 @@ header[data-site-header] nav a[aria-current="page"] {
 
 header[data-site-header] nav a:focus-visible,
 header[data-site-header] .site-logo:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: 2px solid #005035;
     outline-offset: 4px;
 }
 

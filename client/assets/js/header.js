@@ -39,7 +39,7 @@ if (user) {
     logo.className = "site-logo";
 
     const logoImage = document.createElement("img");
-    logoImage.src = "/assets/images/FInal CourseLen Logo Design.png";
+    logoImage.src = "../assets/images/FInal CourseLen Logo Design.png";
     logoImage.alt = "CourseLens Home";
     logo.appendChild(logoImage);
 

@@ -1,4 +1,7 @@
 
+
+/* CourseLens About Page Styles */
+
 /* HISTORIA FONT */
 
 @font-face {
@@ -6,17 +9,19 @@
     src: url("../fonts/HistoriaRegular-6Ro2x.ttf") format("truetype");
     font-weight: normal;
     font-style: normal;
+    font-display: swap;
 }
 
 /* COLORS */
 
 :root {
     --green: #005035;
-    --card-green: #276b56;
+    --card-green: #ffffff;
     --gold: #b3a369;
-    --dark-text: #1f2937;
+    --dark-text: #005035;
     --muted-text: #64748b;
     --white: #ffffff;
+    --light-background: #f5f7f5;
 }
 
 * {
@@ -26,15 +31,15 @@
 body {
     margin: 0;
     font-family: "Historia", Arial, sans-serif;
-    color: var(--white);
-    background: var(--green);
+    color: var(--green);
+    background: var(--white);
 }
 
 a {
     text-decoration: none;
 }
 
-/* NAVIGATION - HEADER STYLES */
+/* NAVIGATION */
 
 .navbar {
     min-height: 80px;
@@ -43,6 +48,7 @@ a {
     justify-content: space-between;
     align-items: center;
     background: var(--white);
+    border-bottom: 2px solid var(--green);
 }
 
 .logo,
@@ -60,7 +66,7 @@ a {
 }
 
 .logo {
-    color: #111111;
+    color: var(--green);
     font-size: 26px;
     font-weight: 700;
 }
@@ -76,14 +82,14 @@ a {
 }
 
 .navbar nav a {
-    color: #111111;
+    color: var(--green);
     font-size: 18px;
     font-weight: 700;
 }
 
 .navbar nav a:hover,
 .navbar nav a[aria-current="page"] {
-    color: var(--green);
+    color: var(--gold);
 }
 
 /* SHARED SECTION STYLES */
@@ -128,8 +134,8 @@ a {
 .team-section {
     padding: 80px 5%;
     text-align: center;
-    background: var(--green);
-    color: var(--white);
+    background: var(--light-background);
+    color: var(--green);
 }
 
 .section-heading {
@@ -140,12 +146,12 @@ a {
 .section-heading h2 {
     margin: 0 0 20px;
     font-size: 36px;
-    color: var(--white);
+    color: var(--green);
 }
 
 .section-heading > p:last-child {
     margin: 0;
-    color: #d1ded8;
+    color: var(--muted-text);
     font-size: 19px;
     line-height: 1.6;
 }
@@ -165,6 +171,7 @@ a {
     padding: 30px;
     background: var(--white);
     color: var(--green);
+    border: 1px solid #dce4e0;
     border-radius: 10px;
     text-align: left;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -222,15 +229,15 @@ a {
 /* TEAM SECTION */
 
 .team-grid {
-    max-width: 1100px;
+    max-width: 850px;
     margin: 0 auto;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 25px;
 }
 
 .team-card {
-    padding: 25px 15px;
+    padding: 30px 20px;
     background: var(--white);
     color: var(--green);
     border: 1px solid #dce4e0;
@@ -246,8 +253,8 @@ a {
 /* TEAM MEMBER PHOTOS */
 
 .team-card img {
-    width: 120px;
-    height: 120px;
+    width: 140px;
+    height: 140px;
     object-fit: cover;
     border-radius: 50%;
     margin-bottom: 15px;
@@ -265,6 +272,7 @@ a {
     background: var(--white);
     color: var(--green);
     padding: 20px 4% 15px;
+    border-top: 2px solid var(--green);
 }
 
 .footer-content {
@@ -301,6 +309,7 @@ a {
 }
 
 .footer-links a:hover {
+    color: var(--gold);
     text-decoration: underline;
 }
 
@@ -321,10 +330,6 @@ a {
     .purpose-grid {
         grid-template-columns: 1fr;
         max-width: 500px;
-    }
-
-    .team-grid {
-        grid-template-columns: repeat(2, 1fr);
     }
 
     .navbar {

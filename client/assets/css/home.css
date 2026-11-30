@@ -1,13 +1,15 @@
 
+
 /* CourseLens Homepage Styles */
 
 :root {
     --green: #005035;
-    --card-green: #276b56;
+    --card-green: #ffffff;
     --gold: #b3a369;
-    --dark-text: #1f2937;
+    --dark-text: #005035;
     --muted-text: #64748b;
     --white: #ffffff;
+    --light-background: #f5f7f5;
 }
 
 * {
@@ -18,6 +20,7 @@ body {
     margin: 0;
     font-family: Arial, Helvetica, sans-serif;
     color: var(--dark-text);
+    background: var(--white);
 }
 
 a {
@@ -32,11 +35,12 @@ a {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: var(--green);
+    background: var(--white);
+    border-bottom: 2px solid var(--green);
 }
 
 .logo {
-    color: var(--white);
+    color: var(--green);
     font-size: 26px;
     font-weight: 700;
 }
@@ -47,7 +51,7 @@ a {
 }
 
 .navbar nav a {
-    color: var(--white);
+    color: var(--green);
     font-size: 18px;
     font-weight: 700;
 }
@@ -59,8 +63,8 @@ a {
 /* Hero */
 
 .hero {
-    background: var(--green);
-    color: var(--white);
+    background: var(--white);
+    color: var(--green);
     min-height: 350px;
     padding: 45px 20px 55px;
     text-align: center;
@@ -132,11 +136,13 @@ a {
 .features {
     padding: 35px 5% 100px;
     text-align: center;
+    background: var(--light-background);
 }
 
 .features h2 {
     font-size: 32px;
     margin-bottom: 20px;
+    color: var(--green);
 }
 
 .features-description {
@@ -157,8 +163,9 @@ a {
     position: relative;
     min-height: 275px;
     padding: 25px;
-    background: var(--card-green);
-    color: var(--white);
+    background: var(--white);
+    color: var(--green);
+    border: 2px solid var(--green);
     border-radius: 10px;
     text-align: left;
     transition: transform 0.2s ease;
@@ -178,6 +185,7 @@ a.feature-card:hover {
 .feature-card h3 {
     font-size: 24px;
     margin: 0 0 25px;
+    color: var(--green);
 }
 
 .feature-card p {
@@ -185,6 +193,7 @@ a.feature-card:hover {
     line-height: 1.35;
     margin: 0;
     padding-bottom: 35px;
+    color: var(--dark-text);
 }
 
 .arrow {
@@ -192,14 +201,16 @@ a.feature-card:hover {
     bottom: 20px;
     right: 20px;
     font-size: 36px;
+    color: var(--green);
 }
 
 /* Footer */
 
 .footer {
-    background: var(--green);
-    color: var(--white);
+    background: var(--white);
+    color: var(--green);
     padding: 20px 4% 15px;
+    border-top: 2px solid var(--green);
 }
 
 .footer-content {
@@ -231,11 +242,12 @@ a.feature-card:hover {
 }
 
 .footer-links a {
-    color: var(--white);
+    color: var(--green);
     font-size: 18px;
 }
 
 .footer-links a:hover {
+    color: var(--gold);
     text-decoration: underline;
 }
 
@@ -247,7 +259,7 @@ a.feature-card:hover {
 .footer-bottom p {
     margin: 0;
     font-size: 15px;
-    color: #d1ded8;
+    color: var(--muted-text);
 }
 
 .footer-logo img {
@@ -258,10 +270,12 @@ a.feature-card:hover {
 }
 
 /* Search Results Section */
+
 .search-results {
     max-width: 1100px;
     margin: 40px auto 60px;
     padding: 0 24px;
+    background: var(--white);
 }
 
 .search-results[hidden] {
@@ -269,13 +283,13 @@ a.feature-card:hover {
 }
 
 .search-results h2 {
-    color: #005035;
+    color: var(--green);
     font-size: 28px;
     margin-bottom: 10px;
 }
 
 #results-count {
-    color: #666;
+    color: var(--muted-text);
     margin-bottom: 24px;
 }
 
@@ -286,9 +300,9 @@ a.feature-card:hover {
 }
 
 .result-card {
-    background: #fff;
+    background: var(--white);
     border: 1px solid #e5e5e5;
-    border-left: 5px solid #b3a369;
+    border-left: 5px solid var(--gold);
     border-radius: 12px;
     padding: 22px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
@@ -298,7 +312,7 @@ a.feature-card:hover {
 }
 
 .result-card:focus-visible {
-    outline: 3px solid #b3a369;
+    outline: 3px solid var(--gold);
     outline-offset: 4px;
 }
 
@@ -308,7 +322,7 @@ a.feature-card:hover {
 }
 
 .result-card h3 {
-    color: #005035;
+    color: var(--green);
     font-size: 20px;
     margin-bottom: 8px;
 }
@@ -323,12 +337,12 @@ a.feature-card:hover {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: #005035;
+    color: var(--green);
     font-weight: 600;
 }
 
 .result-rating .star {
-    color: #b3a369;
+    color: var(--gold);
 }
 
 /* Responsive Layout */
@@ -431,10 +445,44 @@ a.feature-card:hover {
 }
 
 /* Give Saved Courses the same hover animation */
+
 .feature-card:hover {
     transform: translateY(-5px);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
+
+/* Home Page Team Pictures */
+
+.team-section {
+    padding: 50px 5%;
+    text-align: center;
+}
+
+.team-section h2 {
+    color: #005035;
+    margin-bottom: 30px;
+}
+
+.team-gallery {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.team-gallery img {
+    width: 100%;
+    height: 250px;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+@media (max-width: 650px) {
+    .team-gallery {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
 
