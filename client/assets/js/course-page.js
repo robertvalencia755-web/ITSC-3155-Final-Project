@@ -157,14 +157,16 @@ if (saveButton && courseId && /^\d+$/.test(courseId)) {
         );
 
         if (Array.isArray(storedCourses)) {
-            savedCourses = storedCourses;
+            savedCourses = storedCourses.map(String);
         }
     } catch {
         savedCourses = [];
     }
 
+    const currentUserId = localStorage.getItem("current_user_id") || "1";
+
     function updateSaveButton() {
-        const isSaved = savedCourses.includes(courseId);
+        const isSaved = savedCourses.includes(String(courseId));
 
         saveButton.textContent = isSaved ? "★ Saved" : "☆ Save Course";
         saveButton.classList.toggle("saved", isSaved);
@@ -173,15 +175,37 @@ if (saveButton && courseId && /^\d+$/.test(courseId)) {
 
     updateSaveButton();
 
+    // If localStorage was never initialized, try seeding from user's backend saved courses
+    if (localStorage.getItem("savedCourses") === null) {
+        fetch(`${API_URL}/users/${currentUserId}/saved-courses`)
+            .then((r) => (r.ok ? r.json() : []))
+            .then((courses) => {
+                if (Array.isArray(courses)) {
+                    savedCourses = courses.map((c) => String(c.course_id));
+                    localStorage.setItem("savedCourses", JSON.stringify(savedCourses));
+                    updateSaveButton();
+                }
+            })
+            .catch(() => {});
+    }
+
     saveButton.addEventListener("click", () => {
-        if (savedCourses.includes(courseId)) {
-            savedCourses = savedCourses.filter((id) => id !== courseId);
+        const strId = String(courseId);
+        const isSaved = savedCourses.includes(strId);
+        if (isSaved) {
+            savedCourses = savedCourses.filter((id) => id !== strId);
         } else {
-            savedCourses.push(courseId);
+            savedCourses.push(strId);
         }
 
         localStorage.setItem("savedCourses", JSON.stringify(savedCourses));
 
         updateSaveButton();
+
+        // Sync with server in background
+        const method = isSaved ? "DELETE" : "POST";
+        fetch(`${API_URL}/users/${currentUserId}/saved-courses/${strId}`, {
+            method,
+        }).catch(() => {});
     });
 }

@@ -559,20 +559,105 @@ if (deleteAccountForm) {
     deleteAccountForm.addEventListener("submit", handleDeleteAccountSubmit);
 }
 
+const PREVIEW_LIMIT = 3;
+
+// Static See All anchor elements (always in the DOM, hidden until needed)
+const savedSeeAllLink   = document.querySelector("#saved-see-all-link");
+const reviewsSeeAllLink = document.querySelector("#reviews-see-all-link");
+
+// Track per-tab whether the section has items to view
+const tabHasMore = { courses: false, professors: false };
+
+function getSeeAllUrl(type) {
+    return `/pages/profile-all.html?type=${type}&user_id=${encodeURIComponent(userId)}`;
+}
+
+function showSeeAllLink(link, url) {
+    if (!link) return;
+    link.href = url;
+    link.hidden = false;
+    link.removeAttribute("hidden");
+    link.style.display = "";
+}
+
+function hideSeeAllLink(link) {
+    if (!link) return;
+    link.hidden = true;
+    link.setAttribute("hidden", "");
+    link.style.display = "none";
+}
+
+// Show/hide the saved-section "See All" link based on the active tab
+function refreshSavedSeeAll() {
+    if (!savedSeeAllLink) return;
+    const activeTab = document.querySelector(".tab-btn.active")?.dataset?.tab || "courses";
+    if (tabHasMore[activeTab]) {
+        showSeeAllLink(savedSeeAllLink, getSeeAllUrl(activeTab));
+    } else {
+        hideSeeAllLink(savedSeeAllLink);
+    }
+}
+
+// Fetch all saved courses for the user (from localStorage + backend API)
+async function getSavedCourses() {
+    let savedIds = [];
+    try {
+        const stored = JSON.parse(localStorage.getItem("savedCourses") || "[]");
+        savedIds = Array.isArray(stored) ? stored.map(String) : [];
+    } catch {
+        savedIds = [];
+    }
+
+    let apiCourses = [];
+    try {
+        const response = await fetch(`${API_URL}/users/${userId}/saved-courses`);
+        if (response.ok) {
+            apiCourses = await response.json();
+        }
+    } catch (err) {
+        console.warn("Could not fetch saved courses from API:", err);
+    }
+
+    // Seed localStorage if it was never initialized and backend has courses
+    if (localStorage.getItem("savedCourses") === null && apiCourses.length > 0) {
+        savedIds = apiCourses.map((c) => String(c.course_id));
+        localStorage.setItem("savedCourses", JSON.stringify(savedIds));
+        return apiCourses;
+    }
+
+    const coursesMap = new Map();
+    apiCourses.forEach((c) => coursesMap.set(String(c.course_id), c));
+
+    const missingIds = savedIds.filter((id) => !coursesMap.has(String(id)));
+    if (missingIds.length > 0) {
+        const fetched = await Promise.all(
+            missingIds.map((id) =>
+                fetch(`${API_URL}/courses/${id}`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .catch(() => null)
+            )
+        );
+        fetched.filter(Boolean).forEach((c) => coursesMap.set(String(c.course_id), c));
+    }
+
+    if (savedIds.length > 0) {
+        return savedIds.map((id) => coursesMap.get(String(id))).filter(Boolean);
+    }
+
+    return apiCourses;
+}
+
 // Fetch and render saved courses
 async function loadSavedCourses() {
     if (!savedCoursesGrid) return;
 
     try {
-        const response = await fetch(`${API_URL}/users/${userId}/saved-courses`);
-        if (!response.ok) {
-            throw new Error(`Failed to load saved courses (status ${response.status})`);
-        }
-
-        const courses = await response.json();
+        const courses = await getSavedCourses();
         savedCoursesGrid.replaceChildren();
 
         if (courses.length === 0) {
+            tabHasMore.courses = false;
+            refreshSavedSeeAll();
             const emptyMsg = document.createElement("p");
             emptyMsg.className = "empty-section-message";
             emptyMsg.textContent = "No saved courses yet. Browse the catalogue to save courses for quick access.";
@@ -580,7 +665,9 @@ async function loadSavedCourses() {
             return;
         }
 
-        courses.forEach((course) => {
+        // Show at most PREVIEW_LIMIT cards; add "See All" link if items exist
+        const preview = courses.slice(0, PREVIEW_LIMIT);
+        preview.forEach((course) => {
             const card = document.createElement("a");
             card.className = "course-card";
             card.href = `/pages/course.html?id=${encodeURIComponent(course.course_id)}`;
@@ -610,8 +697,13 @@ async function loadSavedCourses() {
             card.append(infoDiv, rating);
             savedCoursesGrid.appendChild(card);
         });
+
+        tabHasMore.courses = courses.length > 0;
+        refreshSavedSeeAll();
     } catch (error) {
         console.error("Error loading saved courses:", error);
+        tabHasMore.courses = false;
+        refreshSavedSeeAll();
         savedCoursesGrid.replaceChildren();
         const errorMsg = document.createElement("p");
         errorMsg.className = "empty-section-message";
@@ -634,6 +726,7 @@ async function loadUserReviews() {
         userReviewsList.replaceChildren();
 
         if (reviews.length === 0) {
+            hideSeeAllLink(reviewsSeeAllLink);
             const emptyMsg = document.createElement("p");
             emptyMsg.className = "empty-section-message";
             emptyMsg.textContent = "You have not written any reviews yet.";
@@ -641,7 +734,15 @@ async function loadUserReviews() {
             return;
         }
 
-        reviews.forEach((review) => {
+        // Show "See All" link if there are reviews
+        if (reviews.length > 0) {
+            showSeeAllLink(reviewsSeeAllLink, getSeeAllUrl("reviews"));
+        } else {
+            hideSeeAllLink(reviewsSeeAllLink);
+        }
+
+        const preview = reviews.slice(0, PREVIEW_LIMIT);
+        preview.forEach((review) => {
             const reviewCard = document.createElement("div");
             reviewCard.className = "profile-review-card";
 
@@ -670,6 +771,7 @@ async function loadUserReviews() {
         });
     } catch (error) {
         console.error("Error loading user reviews:", error);
+        hideSeeAllLink(reviewsSeeAllLink);
         userReviewsList.replaceChildren();
         const errorMsg = document.createElement("p");
         errorMsg.className = "empty-section-message";
@@ -693,6 +795,8 @@ async function loadSavedProfessors() {
     savedProfessorsGrid.replaceChildren();
 
     if (savedIds.length === 0) {
+        tabHasMore.professors = false;
+        refreshSavedSeeAll();
         const emptyMsg = document.createElement("p");
         emptyMsg.className = "empty-section-message";
         emptyMsg.textContent = "No saved professors yet. Visit a professor's page to save them here.";
@@ -712,6 +816,8 @@ async function loadSavedProfessors() {
         const valid = professors.filter(Boolean);
 
         if (valid.length === 0) {
+            tabHasMore.professors = false;
+            refreshSavedSeeAll();
             const emptyMsg = document.createElement("p");
             emptyMsg.className = "empty-section-message";
             emptyMsg.textContent = "Could not load saved professors. Please try again later.";
@@ -719,7 +825,8 @@ async function loadSavedProfessors() {
             return;
         }
 
-        valid.forEach((professor) => {
+        const preview = valid.slice(0, PREVIEW_LIMIT);
+        preview.forEach((professor) => {
             const card = document.createElement("a");
             card.className = "course-card professor-card";
             card.href = `/pages/professor.html?id=${encodeURIComponent(professor.professor_id)}`;
@@ -750,8 +857,13 @@ async function loadSavedProfessors() {
             card.append(avatar, info, ratingPill);
             savedProfessorsGrid.appendChild(card);
         });
+
+        tabHasMore.professors = valid.length > 0;
+        refreshSavedSeeAll();
     } catch (error) {
         console.error("Error loading saved professors:", error);
+        tabHasMore.professors = false;
+        refreshSavedSeeAll();
         savedProfessorsGrid.replaceChildren();
         const errorMsg = document.createElement("p");
         errorMsg.className = "empty-section-message";
@@ -781,6 +893,9 @@ tabButtons.forEach((btn) => {
         btn.classList.add("active");
         const panel = document.getElementById(`tab-${target}`);
         if (panel) panel.classList.remove("hidden");
+
+        // Update "See All" link type when switching tabs
+        refreshSavedSeeAll();
     });
 });
 

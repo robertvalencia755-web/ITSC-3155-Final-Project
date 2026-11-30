@@ -689,6 +689,86 @@ button:hover, .btn:hover {
     text-overflow: ellipsis;
 }
 
+/* ── See All Button (shown next to section heading) ── */
+
+.section-heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.section-heading-row h2 {
+    margin: 0;
+    font-size: 24px;
+    color: #005035;
+}
+
+.see-all-link {
+    font-family: 'Histora', Arial, sans-serif;
+    font-size: 13px;
+    color: #005035;
+    text-decoration: none;
+    border: 1px solid #005035;
+    padding: 5px 14px;
+    border-radius: 20px;
+    transition: background-color 0.2s, color 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.see-all-link[hidden] {
+    display: none !important;
+}
+
+.see-all-link:hover {
+    background-color: #005035;
+    color: white;
+}
+
+/* Tabs header row (with See All button) */
+.tabs-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid #f4f6f5;
+    margin-bottom: 24px;
+}
+
+.tabs-header-row .tabs-header {
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+.tabs-header-row .see-all-link {
+    margin-bottom: 6px;
+}
+
+/* ── See All Page ── */
+
+.see-all-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+}
+
+.see-all-header h2 {
+    margin: 0;
+    font-size: 26px;
+    color: #005035;
+    flex: 1;
+}
+
+.see-all-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
 /* Responsive adjustments */
 
 @media (max-width: 768px) {

@@ -4,18 +4,30 @@ import { getCurrentUser, logOut } from "./session.js";
 getCurrentUser().then((user) => {
   if (!user) {
     // Signed out: log in, then come back here.
-    window.location.replace(`/pages/auth/logIn_page.html?next=${encodeURIComponent("/pages/profile.html")}`);
+    window.location.replace(`/pages/auth/logIn_page.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   } else {
-    document.querySelector("#profile-username").textContent = user.username;
-    document.querySelector("#profile-email").textContent = user.email;
-    document.querySelector("#profile-created").textContent = new Date(user.created_at).toLocaleDateString();
+    localStorage.setItem("current_user_id", String(user.user_id));
 
-    document.querySelector("#logout-button").addEventListener("click", async () => {
-      try {
-        await logOut();
-      } finally {
-        window.location.assign("/pages/auth/logIn_page.html");
-      }
-    });
+    const usernameEl = document.querySelector("#profile-username");
+    if (usernameEl) usernameEl.textContent = user.username;
+
+    const emailEl = document.querySelector("#profile-email");
+    if (emailEl) emailEl.textContent = user.email;
+
+    const createdEl = document.querySelector("#profile-created");
+    if (createdEl) createdEl.textContent = new Date(user.created_at).toLocaleDateString();
+
+    const logoutBtn = document.querySelector("#logout-button");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        try {
+          await logOut();
+        } finally {
+          localStorage.removeItem("current_user_id");
+          window.location.assign("/pages/auth/logIn_page.html");
+        }
+      });
+    }
   }
 });
+
