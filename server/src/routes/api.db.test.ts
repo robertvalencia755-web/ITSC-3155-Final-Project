@@ -709,3 +709,178 @@ describe('Course request and approval workflow', () => {
     expect(repeatedApproval.status).toBe(409);
   });
 });
+
+describe('Administrator user management', () => {
+  const admin = request.agent(app);
+  const student = request.agent(app);
+  const target = request.agent(app);
+
+  const createdUserIds: number[] = [];
+  const suffix = randomUUID().slice(0, 8);
+
+  let adminId: number;
+  let studentId: number;
+  let targetId: number;
+
+  beforeAll(async () => {
+    const accounts = [
+      { agent: admin, role: 'admin' },
+      { agent: student, role: 'student' },
+      { agent: target, role: 'target' },
+    ];
+
+    for (const account of accounts) {
+      const signup = await account.agent
+        .post('/api/auth/signup')
+        .send({
+          username: `mgmt_${account.role}_${suffix}`,
+          email: `mgmt_${account.role}_${suffix}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+      expect(signup.status).toBe(201);
+      createdUserIds.push(signup.body.user_id);
+    }
+
+    [adminId, studentId, targetId] = createdUserIds;
+
+    await db
+      .updateTable('users')
+      .set({ is_admin: true })
+      .where('user_id', '=', adminId)
+      .execute();
+  });
+
+  afterAll(async () => {
+    if (createdUserIds.length > 0) {
+      await db
+        .deleteFrom('users')
+        .where('user_id', 'in', createdUserIds)
+        .execute();
+    }
+  });
+
+  it('rejects unauthenticated administrator access', async () => {
+    const response = await request(app)
+      .get('/api/admin/users');
+
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects regular users accessing the administrator user list', async () => {
+    const response = await student
+      .get('/api/admin/users');
+
+    expect(response.status).toBe(403);
+  });
+
+  it('lists users without exposing password hashes', async () => {
+    const response = await admin
+      .get('/api/admin/users');
+
+    expect(response.status).toBe(200);
+
+    expect(response.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          user_id: adminId,
+          is_admin: true,
+        }),
+        expect.objectContaining({
+          user_id: studentId,
+          is_admin: false,
+        }),
+      ])
+    );
+
+    for (const user of response.body) {
+      expect(user).not.toHaveProperty('password_hash');
+      expect(user).not.toHaveProperty('token_hash');
+    }
+  });
+
+  it('prevents regular users from promoting or deleting accounts', async () => {
+    const promotion = await student
+      .patch(`/api/admin/users/${studentId}/promote`);
+
+    expect(promotion.status).toBe(403);
+
+    const deletion = await student
+      .delete(`/api/admin/users/${targetId}`);
+
+    expect(deletion.status).toBe(403);
+  });
+
+  it('rejects invalid administrator user IDs', async () => {
+    const promotion = await admin
+      .patch('/api/admin/users/abc/promote');
+
+    expect(promotion.status).toBe(400);
+
+    const deletion = await admin
+      .delete('/api/admin/users/abc');
+
+    expect(deletion.status).toBe(400);
+  });
+
+  it('prevents administrators from deleting their own accounts', async () => {
+    const response = await admin
+      .delete(`/api/admin/users/${adminId}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it('promotes regular users and protects administrator accounts', async () => {
+    const promotion = await admin
+      .patch(`/api/admin/users/${studentId}/promote`);
+
+    expect(promotion.status).toBe(200);
+
+    expect(promotion.body.user).toMatchObject({
+      user_id: studentId,
+      is_admin: true,
+    });
+
+    const access = await student
+      .get('/api/admin/users');
+
+    expect(access.status).toBe(200);
+
+    const deletion = await admin
+      .delete(`/api/admin/users/${studentId}`);
+
+    expect(deletion.status).toBe(403);
+  });
+
+  it('deletes regular accounts and invalidates their sessions', async () => {
+    const deletion = await admin
+      .delete(`/api/admin/users/${targetId}`);
+
+    expect(deletion.status).toBe(200);
+
+    const deletedUser = await db
+      .selectFrom('users')
+      .select('user_id')
+      .where('user_id', '=', targetId)
+      .executeTakeFirst();
+
+    expect(deletedUser).toBeUndefined();
+
+    const sessions = await db
+      .selectFrom('sessions')
+      .select('user_id')
+      .where('user_id', '=', targetId)
+      .execute();
+
+    expect(sessions).toHaveLength(0);
+
+    const session = await target.get('/api/auth/me');
+
+    expect(session.status).toBe(401);
+
+    const repeatedDeletion = await admin
+      .delete(`/api/admin/users/${targetId}`);
+
+    expect(repeatedDeletion.status).toBe(404);
+  });
+});
