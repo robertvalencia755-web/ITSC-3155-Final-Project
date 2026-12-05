@@ -11,7 +11,7 @@
 }
 
 header[data-site-header] {
-    background: #ffffff;
+    background: #005035;
     min-height: 80px;
     padding: 15px 4%;
     display: flex;
@@ -42,7 +42,7 @@ header[data-site-header] nav {
 }
 
 header[data-site-header] nav a {
-    color: #005035;
+    color: #ffffff;
     text-decoration: none;
     font-family: "Historia", Arial, sans-serif;
     font-size: 20px;
@@ -57,7 +57,7 @@ header[data-site-header] nav a[aria-current="page"] {
 
 header[data-site-header] nav a:focus-visible,
 header[data-site-header] .site-logo:focus-visible {
-    outline: 2px solid #005035;
+    outline: 2px solid #ffffff;
     outline-offset: 4px;
 }
 
