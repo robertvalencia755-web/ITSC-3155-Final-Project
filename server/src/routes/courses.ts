@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
+import { requireAuth } from '../auth/session.js';
 
 const router = Router();
 
@@ -73,19 +74,19 @@ router.get('/', async (req, res) => {
   }
 });
 
+
 // POST /api/courses
-// Verify course information and prevent duplicate courses.
-router.post('/', async (req, res) => {
+// Submit a course for administrator approval.
+router.post('/', requireAuth, async (req, res) => {
   const { course_code, course_name } = req.body ?? {};
   const rawDepartmentId = req.body?.department_id;
 
-const departmentId = parseId(
-  typeof rawDepartmentId === 'number'
-    ? String(rawDepartmentId)
-    : rawDepartmentId
-);
+  const departmentId = parseId(
+    typeof rawDepartmentId === 'number'
+      ? String(rawDepartmentId)
+      : rawDepartmentId
+  );
 
-  // Verify required course information.
   if (
     typeof course_code !== 'string' ||
     !course_code.trim() ||
@@ -102,8 +103,24 @@ const departmentId = parseId(
   const normalizedCode = course_code.trim().toUpperCase();
   const normalizedName = course_name.trim();
 
+  if (
+    normalizedCode.length > 30 ||
+    normalizedName.length > 200
+  ) {
+    res.status(400).json({
+      error: 'Course code or course name exceeds the maximum length',
+    });
+    return;
+  }
+
+  if (!req.user) {
+    res.status(401).json({
+      error: 'You need to log in first',
+    });
+    return;
+  }
+
   try {
-    // Verify that the department exists.
     const department = await db
       .selectFrom('departments')
       .select('department_id')
@@ -111,11 +128,12 @@ const departmentId = parseId(
       .executeTakeFirst();
 
     if (!department) {
-      res.status(400).json({ error: 'Department not found' });
+      res.status(400).json({
+        error: 'Department not found',
+      });
       return;
     }
 
-    // Check for an existing course in the same department.
     const existingCourse = await db
       .selectFrom('courses')
       .select('course_id')
@@ -130,27 +148,24 @@ const departmentId = parseId(
       return;
     }
 
-    // Insert the verified course.
-    const newCourse = await db
-      .insertInto('courses')
+    const request = await db
+      .insertInto('course_requests')
       .values({
+        user_id: req.user.user_id,
         department_id: departmentId,
         course_code: normalizedCode,
         course_name: normalizedName,
+        status: 'pending',
       })
-      .returning([
-        'course_id',
-        'course_code',
-        'course_name',
-        'department_id',
-      ])
+      .returningAll()
       .executeTakeFirstOrThrow();
 
-    res.status(201).json(newCourse);
+    res.status(201).json({
+      message: 'Course submitted for administrator approval',
+      request,
+    });
   } catch (error) {
-    console.error('Failed to add course:', error);
 
-    // Handle database-level duplicate protection.
     if (
       typeof error === 'object' &&
       error !== null &&
@@ -158,12 +173,16 @@ const departmentId = parseId(
       error.code === '23505'
     ) {
       res.status(409).json({
-        error: 'A course with this code already exists in this department',
+        error: 'A pending request for this course already exists',
       });
       return;
     }
 
-    res.status(500).json({ error: 'Failed to add course' });
+    console.error('Failed to submit course request:', error);
+
+    res.status(500).json({
+      error: 'Failed to submit course request',
+    });
   }
 });
 

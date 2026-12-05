@@ -81,6 +81,21 @@ export interface PasswordResetTokensTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+export interface CourseRequestsTable {
+  request_id: Generated<number>;
+  user_id: number | null;
+  department_id: number;
+  course_code: string;
+  course_name: string;
+  status: Generated<'pending' | 'approved'>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  reviewed_at: ColumnType<
+    Date | null,
+    Date | null | undefined,
+    Date | null
+  >;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -91,4 +106,5 @@ export interface Database {
   courses: CoursesTable;
   professor_courses: ProfessorCoursesTable;
   reviews: ReviewsTable;
+  course_requests: CourseRequestsTable;
 }

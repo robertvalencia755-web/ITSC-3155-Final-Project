@@ -1,6 +1,7 @@
 // Runs against the local database with the sample data loaded.
 // Start it first: docker compose up -d, npm run db:migrate, npm run db:seed, then npm run test:db.
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import app from '../app.js';
 import { db } from '../db/database.js';
@@ -354,14 +355,70 @@ describe('POST /api/reviews', () => {
   });
 });
 
-describe('POST /api/courses', () => {
+describe('Course request and approval workflow', () => {
+  const student = request.agent(app);
+  const admin = request.agent(app);
+
+  const createdUserIds: number[] = [];
+  const createdRequestIds: number[] = [];
   const createdCourseIds: number[] = [];
 
+  const suffix = randomUUID().slice(0, 8);
+  const courseCode = `TEST ${suffix.toUpperCase()}`;
+
+  let departmentId: number;
+
+  beforeAll(async () => {
+    departmentId = await getDepartmentId('Computer Science');
+
+    const studentSignup = await student
+      .post('/api/auth/signup')
+      .send({
+        username: `student_${suffix}`,
+        email: `student_${suffix}@example.com`,
+        password: 'TestPassword123!',
+      });
+
+    expect(studentSignup.status).toBe(201);
+    createdUserIds.push(studentSignup.body.user_id);
+
+    const adminSignup = await admin
+      .post('/api/auth/signup')
+      .send({
+        username: `admin_${suffix}`,
+        email: `admin_${suffix}@example.com`,
+        password: 'TestPassword123!',
+      });
+
+    expect(adminSignup.status).toBe(201);
+    createdUserIds.push(adminSignup.body.user_id);
+
+    await db
+      .updateTable('users')
+      .set({ is_admin: true })
+      .where('user_id', '=', adminSignup.body.user_id)
+      .execute();
+  });
+
   afterAll(async () => {
+    if (createdRequestIds.length > 0) {
+      await db
+        .deleteFrom('course_requests')
+        .where('request_id', 'in', createdRequestIds)
+        .execute();
+    }
+
     if (createdCourseIds.length > 0) {
       await db
         .deleteFrom('courses')
         .where('course_id', 'in', createdCourseIds)
+        .execute();
+    }
+
+    if (createdUserIds.length > 0) {
+      await db
+        .deleteFrom('users')
+        .where('user_id', 'in', createdUserIds)
         .execute();
     }
   });
@@ -376,29 +433,42 @@ describe('POST /api/courses', () => {
     return department.department_id;
   }
 
-  it('successfully adds a new course', async () => {
-    const departmentId = await getDepartmentId('Computer Science');
+  async function submitCourse(
+    code: string,
+    name: string,
+    department: number
+  ) {
+    const response = await student
+      .post('/api/courses')
+      .send({
+        course_code: code,
+        course_name: name,
+        department_id: department,
+      });
 
+    if (response.status === 201) {
+      createdRequestIds.push(
+        response.body.request.request_id
+      );
+    }
+
+    return response;
+  }
+
+  it('rejects unauthenticated course submissions', async () => {
     const response = await request(app)
       .post('/api/courses')
       .send({
-        course_code: 'ITSC 4998',
-        course_name: 'Test Course Addition',
+        course_code: courseCode,
+        course_name: 'Guest Course',
         department_id: departmentId,
       });
 
-    expect(response.status).toBe(201);
-    expect(response.body).toMatchObject({
-      course_code: 'ITSC 4998',
-      course_name: 'Test Course Addition',
-      department_id: departmentId,
-    });
-
-    createdCourseIds.push(response.body.course_id);
+    expect(response.status).toBe(401);
   });
 
   it('rejects missing course information', async () => {
-    const response = await request(app)
+    const response = await student
       .post('/api/courses')
       .send({
         course_code: '',
@@ -409,82 +479,185 @@ describe('POST /api/courses', () => {
   });
 
   it('rejects an invalid department ID', async () => {
-    const response = await request(app)
-      .post('/api/courses')
-      .send({
-        course_code: 'ITSC 4997',
-        course_name: 'Invalid Department Course',
-        department_id: -1,
-      });
+    const response = await submitCourse(
+      courseCode,
+      'Invalid Department Course',
+      -1
+    );
 
     expect(response.status).toBe(400);
   });
 
   it('rejects a department that does not exist', async () => {
-    const response = await request(app)
-      .post('/api/courses')
-      .send({
-        course_code: 'ITSC 4996',
-        course_name: 'Nonexistent Department Course',
-        department_id: 99999,
-      });
+    const response = await submitCourse(
+      courseCode,
+      'Nonexistent Department Course',
+      99999
+    );
 
     expect(response.status).toBe(400);
     expect(response.body.error).toBe('Department not found');
   });
 
-  it('rejects duplicate courses in the same department', async () => {
-    const departmentId = await getDepartmentId('Computer Science');
+  it('rejects requests for existing courses', async () => {
+    const response = await submitCourse(
+      'ITSC 3155',
+      'Software Engineering',
+      departmentId
+    );
 
-    const first = await request(app)
-      .post('/api/courses')
-      .send({
-        course_code: 'ITSC 4995',
-        course_name: 'Duplicate Test Course',
-        department_id: departmentId,
-      });
-
-    expect(first.status).toBe(201);
-    createdCourseIds.push(first.body.course_id);
-
-    const duplicate = await request(app)
-      .post('/api/courses')
-      .send({
-        course_code: 'itsc 4995',
-        course_name: 'Another Duplicate Test Course',
-        department_id: departmentId,
-      });
-
-    expect(duplicate.status).toBe(409);
-    expect(duplicate.body.error).toBe(
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe(
       'A course with this code already exists in this department'
     );
   });
 
-  it('allows the same course code in a different department', async () => {
-    const computerScienceId = await getDepartmentId('Computer Science');
-    const mathId = await getDepartmentId('Mathematics and Statistics');
+  it('rejects duplicate pending requests', async () => {
+    const code = `${courseCode} DUP`;
 
-    const first = await request(app)
-      .post('/api/courses')
-      .send({
-        course_code: 'TEST 4994',
-        course_name: 'Computer Science Test Course',
-        department_id: computerScienceId,
-      });
+    const first = await submitCourse(
+      code,
+      'Duplicate Test Course',
+      departmentId
+    );
 
     expect(first.status).toBe(201);
-    createdCourseIds.push(first.body.course_id);
 
-    const second = await request(app)
-      .post('/api/courses')
-      .send({
-        course_code: 'TEST 4994',
-        course_name: 'Mathematics Test Course',
-        department_id: mathId,
-      });
+    const duplicate = await submitCourse(
+      code.toLowerCase(),
+      'Another Duplicate Test Course',
+      departmentId
+    );
 
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error).toBe(
+      'A pending request for this course already exists'
+    );
+  });
+
+  it('allows the same course code in different departments', async () => {
+    const mathId = await getDepartmentId(
+      'Mathematics and Statistics'
+    );
+
+    const code = `${courseCode} DEPT`;
+
+    const first = await submitCourse(
+      code,
+      'Computer Science Test Course',
+      departmentId
+    );
+
+    const second = await submitCourse(
+      code,
+      'Mathematics Test Course',
+      mathId
+    );
+
+    expect(first.status).toBe(201);
     expect(second.status).toBe(201);
-    createdCourseIds.push(second.body.course_id);
+  });
+
+  it('requires administrator approval before publishing a course', async () => {
+    const submission = await submitCourse(
+      courseCode,
+      'Test Course Approval',
+      departmentId
+    );
+
+    expect(submission.status).toBe(201);
+
+    expect(submission.body.request).toMatchObject({
+      course_code: courseCode,
+      course_name: 'Test Course Approval',
+      department_id: departmentId,
+      status: 'pending',
+    });
+
+    const requestId = submission.body.request.request_id;
+
+    // Pending courses must not appear in the catalogue.
+    const beforeApproval = await request(app)
+      .get('/api/courses')
+      .query({ q: courseCode });
+
+    expect(beforeApproval.status).toBe(200);
+    expect(beforeApproval.body).toEqual([]);
+
+    // Guests cannot view pending requests.
+    const guestList = await request(app)
+      .get('/api/admin/course-requests');
+
+    expect(guestList.status).toBe(401);
+
+    // Regular users cannot view pending requests.
+    const studentList = await student
+      .get('/api/admin/course-requests');
+
+    expect(studentList.status).toBe(403);
+
+    // Administrators can view pending requests.
+    const adminList = await admin
+      .get('/api/admin/course-requests');
+
+    expect(adminList.status).toBe(200);
+    expect(adminList.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          request_id: requestId,
+          status: 'pending',
+        }),
+      ])
+    );
+
+    // Regular users cannot approve requests.
+    const unauthorized = await student
+      .patch(`/api/admin/course-requests/${requestId}/approve`);
+
+    expect(unauthorized.status).toBe(403);
+
+    // Administrators can approve requests.
+    const approval = await admin
+      .patch(`/api/admin/course-requests/${requestId}/approve`);
+
+    expect(approval.status).toBe(200);
+
+    createdCourseIds.push(approval.body.course.course_id);
+
+    expect(approval.body.course).toMatchObject({
+      course_code: courseCode,
+      course_name: 'Test Course Approval',
+      department_id: departmentId,
+    });
+
+    // Confirm the request was updated.
+    const approvedRequest = await db
+      .selectFrom('course_requests')
+      .selectAll()
+      .where('request_id', '=', requestId)
+      .executeTakeFirstOrThrow();
+
+    expect(approvedRequest.status).toBe('approved');
+    expect(approvedRequest.reviewed_at).not.toBeNull();
+
+    // Approved courses must appear in the catalogue.
+    const afterApproval = await request(app)
+      .get('/api/courses')
+      .query({ q: courseCode });
+
+    expect(afterApproval.status).toBe(200);
+    expect(afterApproval.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          course_code: courseCode,
+        }),
+      ])
+    );
+
+    // Approved requests cannot be approved twice.
+    const repeatedApproval = await admin
+      .patch(`/api/admin/course-requests/${requestId}/approve`);
+
+    expect(repeatedApproval.status).toBe(409);
   });
 });
