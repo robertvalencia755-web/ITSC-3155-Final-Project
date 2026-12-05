@@ -534,6 +534,54 @@ describe('Course request and approval workflow', () => {
       'A pending request for this course already exists'
     );
   });
+  it('handles concurrent course approval and duplicate submission', async () => {
+    const code = `RACE ${randomUUID().slice(0, 8).toUpperCase()}`;
+
+    const submission = await submitCourse(
+        code,
+        'Concurrent Test Course',
+        departmentId
+    );
+
+    expect(submission.status).toBe(201);
+
+    const requestId = submission.body.request.request_id;
+
+    const [approval, duplicate] = await Promise.all([
+        admin.patch(`/api/admin/course-requests/${requestId}/approve`),
+        submitCourse(
+            code.toLowerCase(),
+            'Concurrent Duplicate Course',
+            departmentId
+        ),
+    ]);
+
+    if (approval.status === 200) {
+        createdCourseIds.push(approval.body.course.course_id);
+    }
+
+    expect(approval.status).toBe(200);
+    expect(duplicate.status).toBe(409);
+
+    const matchingCourses = await db
+        .selectFrom('courses')
+        .selectAll()
+        .where('department_id', '=', departmentId)
+        .where('course_code', '=', code)
+        .execute();
+
+    expect(matchingCourses).toHaveLength(1);
+
+    const matchingRequests = await db
+        .selectFrom('course_requests')
+        .selectAll()
+        .where('department_id', '=', departmentId)
+        .where('course_code', '=', code)
+        .execute();
+
+    expect(matchingRequests).toHaveLength(1);
+    expect(matchingRequests[0].status).toBe('approved');
+});
 
   it('allows the same course code in different departments', async () => {
     const mathId = await getDepartmentId(

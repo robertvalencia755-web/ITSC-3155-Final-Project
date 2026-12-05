@@ -165,20 +165,40 @@ router.patch(
 
     try {
       const result = await db.transaction().execute(async (trx) => {
-        const request = await trx
-          .selectFrom('course_requests')
-          .selectAll()
-          .where('request_id', '=', requestId)
-          .forUpdate()
-          .executeTakeFirst();
+    // Identify the department before acquiring locks.
+    const initialRequest = await trx
+        .selectFrom('course_requests')
+        .select('department_id')
+        .where('request_id', '=', requestId)
+        .executeTakeFirst();
 
-        if (!request) {
-          return { outcome: 'not_found' } as const;
-        }
+    if (!initialRequest) {
+        return { outcome: 'not_found' } as const;
+    }
 
-        if (request.status !== 'pending') {
-          return { outcome: 'already_approved' } as const;
-        }
+    // Always lock the department first.
+    await trx
+        .selectFrom('departments')
+        .select('department_id')
+        .where('department_id', '=', initialRequest.department_id)
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+
+    // Lock and re-read the request after acquiring the department lock.
+    const request = await trx
+        .selectFrom('course_requests')
+        .selectAll()
+        .where('request_id', '=', requestId)
+        .forUpdate()
+        .executeTakeFirst();
+
+    if (!request) {
+        return { outcome: 'not_found' } as const;
+    }
+
+    if (request.status !== 'pending') {
+        return { outcome: 'already_approved' } as const;
+    }
 
         const existingCourse = await trx
           .selectFrom('courses')

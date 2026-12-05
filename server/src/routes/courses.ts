@@ -121,50 +121,65 @@ router.post('/', requireAuth, async (req, res) => {
   }
 
   try {
-    const department = await db
-      .selectFrom('departments')
-      .select('department_id')
-      .where('department_id', '=', departmentId)
-      .executeTakeFirst();
+    const userId = req.user.user_id;
 
-    if (!department) {
-      res.status(400).json({
-        error: 'Department not found',
-      });
-      return;
+    const result = await db.transaction().execute(async (trx) => {
+        const department = await trx
+            .selectFrom('departments')
+            .select('department_id')
+            .where('department_id', '=', departmentId)
+            .forUpdate()
+            .executeTakeFirst();
+
+        if (!department) {
+            return { outcome: 'department_not_found' } as const;
+        }
+
+        const existingCourse = await trx
+            .selectFrom('courses')
+            .select('course_id')
+            .where('department_id', '=', departmentId)
+            .where(sql`upper(trim(course_code))`, '=', normalizedCode)
+            .executeTakeFirst();
+
+        if (existingCourse) {
+            return { outcome: 'duplicate' } as const;
+        }
+
+        const request = await trx
+            .insertInto('course_requests')
+            .values({
+                user_id: userId,
+                department_id: departmentId,
+                course_code: normalizedCode,
+                course_name: normalizedName,
+                status: 'pending',
+            })
+            .returningAll()
+            .executeTakeFirstOrThrow();
+
+        return { outcome: 'submitted', request } as const;
+    });
+
+    if (result.outcome === 'department_not_found') {
+        res.status(400).json({
+            error: 'Department not found',
+        });
+        return;
     }
 
-    const existingCourse = await db
-      .selectFrom('courses')
-      .select('course_id')
-      .where('department_id', '=', departmentId)
-      .where(sql`upper(trim(course_code))`, '=', normalizedCode)
-      .executeTakeFirst();
-
-    if (existingCourse) {
-      res.status(409).json({
-        error: 'A course with this code already exists in this department',
-      });
-      return;
+    if (result.outcome === 'duplicate') {
+        res.status(409).json({
+            error: 'A course with this code already exists in this department',
+        });
+        return;
     }
-
-    const request = await db
-      .insertInto('course_requests')
-      .values({
-        user_id: req.user.user_id,
-        department_id: departmentId,
-        course_code: normalizedCode,
-        course_name: normalizedName,
-        status: 'pending',
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
 
     res.status(201).json({
-      message: 'Course submitted for administrator approval',
-      request,
-    });
-  } catch (error) {
+        message: 'Course submitted for administrator approval',
+        request: result.request,
+        });
+} catch (error) {
 
     if (
       typeof error === 'object' &&
