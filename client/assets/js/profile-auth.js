@@ -24,6 +24,7 @@ getCurrentUser().then((user) => {
           await logOut();
         } finally {
           localStorage.removeItem("current_user_id");
+          localStorage.removeItem("savedCourses");
           window.location.assign("/pages/auth/logIn_page.html");
         }
       });

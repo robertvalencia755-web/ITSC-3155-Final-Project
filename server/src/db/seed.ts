@@ -137,7 +137,7 @@ async function main() {
   await db.transaction().execute(async (trx) => {
     // Clear existing rows so the script can be run more than once.
     await sql`
-      TRUNCATE TABLE sessions, uncc_verifications, reviews, professor_courses, courses, professors, departments, users
+      TRUNCATE TABLE course_requests, sessions, uncc_verifications, reviews, professor_courses, courses, professors, departments, users
       RESTART IDENTITY CASCADE
     `.execute(trx);
 

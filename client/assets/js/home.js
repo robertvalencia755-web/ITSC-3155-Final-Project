@@ -3,18 +3,39 @@ import {
   createIcons,
   Search,
   BookOpen,
-  MessageSquare,
+  GraduationCap,
   Bookmark,
 } from "lucide";
+import { API_URL, getCurrentUser } from "./session.js";
 
 createIcons({
   icons: {
     Search,
     BookOpen,
-    MessageSquare,
+    GraduationCap,
     Bookmark,
   },
 });
+
+const savedCoursesCard = document.querySelector("#saved-courses-card");
+
+if (savedCoursesCard) {
+  savedCoursesCard.addEventListener("click", async (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const user = await getCurrentUser();
+    if (user) {
+      window.location.assign("/pages/profile.html");
+    } else {
+      const next = encodeURIComponent("/pages/profile.html");
+      window.location.assign(`/pages/auth/logIn_page.html?next=${next}`);
+    }
+  });
+}
 
 const searchForm = document.querySelector(".search-bar");
 const searchInput = document.querySelector("#course-search");
@@ -31,7 +52,7 @@ searchForm.addEventListener("submit", async (event) => {
 
   try {
     const response = await fetch(
-      `http://localhost:3000/api/courses?q=${encodeURIComponent(query)}`
+      `${API_URL}/courses?q=${encodeURIComponent(query)}`
     );
 
     if (!response.ok) {

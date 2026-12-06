@@ -88,27 +88,13 @@ main {
     color: white;
 }
 
-/* ── Page Layout ── */
-
-.professor-layout {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: 20px;
-    align-items: start;
-}
-
-.right-column {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-}
-
 /* ── Shared Card ── */
 
 .card-section {
     background-color: white;
     padding: 22px;
     border-radius: 10px;
+    margin-bottom: 20px;
 }
 
 .card-section h2 {
@@ -123,11 +109,28 @@ main {
     margin: 0 0 18px;
 }
 
+.courses-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.courses-count-pill {
+    color: #005035;
+    background-color: #e3eee9;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
 /* ── Stats Grid ── */
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
 }
 
@@ -180,24 +183,27 @@ main {
     margin: 15px 0 0;
 }
 
-/* ── Course Cards ── */
+/* ── Course Grid & Cards (aligned with Catalogue) ── */
+
+.courses-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
 
 .course-card {
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     background-color: #f4f6f5;
-    padding: 16px;
+    padding: 17px;
     border-radius: 8px;
     border: 1px solid #e0e7e3;
     border-left: 3px solid #005035;
     text-decoration: none;
     color: #333333;
-    margin-top: 12px;
+    min-width: 0;
     transition: background-color 0.2s, border-color 0.2s;
-}
-
-.course-card:first-child {
-    margin-top: 14px;
 }
 
 .course-card:hover {
@@ -206,17 +212,33 @@ main {
     border-left-color: #005035;
 }
 
-.course-code-label {
+.course-card .dept {
+    display: block;
     color: #005035;
     font-size: 13px;
     font-weight: bold;
-    margin: 0 0 4px;
+    margin-bottom: 6px;
 }
 
 .course-card h3 {
-    font-size: 15px;
-    margin: 0 0 10px;
+    font-size: 17px;
+    margin: 4px 0 6px;
     color: #333333;
+    overflow-wrap: break-word;
+}
+
+.course-card .code {
+    color: #777777;
+    font-size: 13px;
+    margin: 0 0 12px;
+}
+
+.course-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .rating-pill {
@@ -224,11 +246,10 @@ main {
     background-color: #f3eedc;
     color: #8a7130;
     border: 1px solid #e5d9b5;
-    padding: 4px 10px;
+    padding: 5px 10px;
     border-radius: 5px;
     font-size: 12px;
     font-weight: bold;
-    margin-bottom: 6px;
 }
 
 .course-review-count {
@@ -244,26 +265,49 @@ main {
     color: #777777;
     font-size: 14px;
     margin: 0;
+    grid-column: 1 / -1;
 }
 
 /* ── Responsive ── */
+
+@media (max-width: 900px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .courses-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 
 @media (max-width: 750px) {
     main {
         width: 92%;
     }
 
-    .professor-layout {
-        grid-template-columns: 1fr;
-    }
-
     .professor-header {
         align-items: flex-start;
         flex-direction: column;
     }
+
+    .courses-section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 14px;
+    }
+
+    .courses-section-heading p {
+        margin-bottom: 0;
+    }
 }
 
-@media (max-width: 450px) {
+@media (max-width: 600px) {
+    .courses-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
     .stats-grid {
         grid-template-columns: 1fr;
     }

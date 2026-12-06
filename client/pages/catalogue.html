@@ -71,9 +71,14 @@
                     <button type="reset" id="clear-filters" class="btn btn-secondary">
                         Clear Filters
                     </button>
+                    <button type="button" id="request-course-btn" class="btn btn-request">
+                        + Request Course
+                    </button>
                 </div>
 
             </form>
+
+            <div id="request-confirmation-banner" class="request-banner" role="status" hidden></div>
         </section>
 
         <!-- Search Results -->
@@ -89,6 +94,102 @@
         </section>
 
     </main>
+
+    <!-- Request a Course Modal -->
+    <div class="modal-backdrop" id="request-course-modal" role="dialog" aria-modal="true" aria-labelledby="request-modal-title" hidden>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="request-modal-title">Request a Course</h3>
+                <button type="button" class="modal-close-btn" id="request-modal-close" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div id="request-auth-notice" class="request-auth-notice" hidden>
+                <p>You must be logged in as a student to submit a course request.</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="request-auth-cancel">Cancel</button>
+                    <a class="btn" href="/pages/auth/logIn_page.html?next=/pages/catalogue.html">Log In</a>
+                </div>
+            </div>
+
+            <form id="request-course-form" novalidate>
+                <p class="modal-subtitle">
+                    Missing a course from the catalogue? Submit the details below for administrator review.
+                </p>
+
+                <div class="form-group">
+                    <label for="req-course-name">
+                        Course Name <span class="required-mark" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="req-course-name"
+                        name="course_name"
+                        maxlength="200"
+                        placeholder="e.g., Machine Learning Foundations"
+                        required
+                    >
+                </div>
+
+                <div class="form-row-two">
+                    <div class="form-group">
+                        <label for="req-course-code">
+                            Course Code <span class="optional-label">(optional)</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="req-course-code"
+                            name="course_code"
+                            maxlength="30"
+                            placeholder="e.g., ITSC 4155"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="req-department">
+                            Department <span class="required-mark" aria-hidden="true">*</span>
+                        </label>
+                        <select id="req-department" name="department_id" required>
+                            <option value="">Select a department</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="req-course-description">
+                        Course Description <span class="required-mark" aria-hidden="true">*</span>
+                    </label>
+                    <textarea
+                        id="req-course-description"
+                        name="course_description"
+                        rows="3"
+                        maxlength="2000"
+                        placeholder="Briefly describe the course topics, prerequisites, or focus..."
+                        required
+                    ></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="req-course-reason">
+                        Reason for Request <span class="optional-label">(optional)</span>
+                    </label>
+                    <textarea
+                        id="req-course-reason"
+                        name="reason"
+                        rows="2"
+                        maxlength="1000"
+                        placeholder="Why should this course be added to CourseLens? (e.g., new elective offered this fall)"
+                    ></textarea>
+                </div>
+
+                <div id="request-form-error" class="form-status error" role="alert" hidden></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="request-cancel-btn">Cancel</button>
+                    <button type="submit" class="btn" id="request-submit-btn">Submit Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script type="module" src="../assets/js/catalogue.js"></script>
     <script type="module" src="../assets/js/header.js"></script>
