@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
+import { CourseServiceError, createCourseRecord } from '../services/courseService.js';
 
 const router = Router();
 
@@ -99,70 +100,21 @@ const departmentId = parseId(
     return;
   }
 
-  const normalizedCode = course_code.trim().toUpperCase();
-  const normalizedName = course_name.trim();
-
   try {
-    // Verify that the department exists.
-    const department = await db
-      .selectFrom('departments')
-      .select('department_id')
-      .where('department_id', '=', departmentId)
-      .executeTakeFirst();
-
-    if (!department) {
-      res.status(400).json({ error: 'Department not found' });
-      return;
-    }
-
-    // Check for an existing course in the same department.
-    const existingCourse = await db
-      .selectFrom('courses')
-      .select('course_id')
-      .where('department_id', '=', departmentId)
-      .where(sql`upper(trim(course_code))`, '=', normalizedCode)
-      .executeTakeFirst();
-
-    if (existingCourse) {
-      res.status(409).json({
-        error: 'A course with this code already exists in this department',
-      });
-      return;
-    }
-
-    // Insert the verified course.
-    const newCourse = await db
-      .insertInto('courses')
-      .values({
-        department_id: departmentId,
-        course_code: normalizedCode,
-        course_name: normalizedName,
-      })
-      .returning([
-        'course_id',
-        'course_code',
-        'course_name',
-        'department_id',
-      ])
-      .executeTakeFirstOrThrow();
+    const newCourse = await createCourseRecord(db, {
+      department_id: departmentId,
+      course_code,
+      course_name,
+    });
 
     res.status(201).json(newCourse);
   } catch (error) {
-    console.error('Failed to add course:', error);
-
-    // Handle database-level duplicate protection.
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
-      res.status(409).json({
-        error: 'A course with this code already exists in this department',
-      });
+    if (error instanceof CourseServiceError) {
+      res.status(error.status).json({ error: error.message });
       return;
     }
 
+    console.error('Failed to add course:', error);
     res.status(500).json({ error: 'Failed to add course' });
   }
 });

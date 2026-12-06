@@ -64,6 +64,10 @@ form.addEventListener("submit", async (event) => {
       result = await signUp(data.get("email").trim(), data.get("username").trim(), data.get("password"));
     }
     if (result && result.user_id) {
+      const previousUserId = localStorage.getItem("current_user_id");
+      if (previousUserId && previousUserId !== String(result.user_id)) {
+        localStorage.removeItem("savedCourses");
+      }
       localStorage.setItem("current_user_id", String(result.user_id));
     }
     window.location.assign(nextPage());

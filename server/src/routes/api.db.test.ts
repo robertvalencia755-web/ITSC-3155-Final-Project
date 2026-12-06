@@ -93,7 +93,46 @@ describe('professors, departments and users', () => {
       'ITIS 4166',
     ]);
     // Rossi teaches ITIS 3135 but every seeded review of it is for another professor.
-    expect(detail.body.courses[0]).toMatchObject({ review_count: 0, avg_rating: null });
+    expect(detail.body.courses[0]).toMatchObject({
+      department_name: 'Software and Information Systems',
+      review_count: 0,
+      avg_rating: null,
+    });
+    expect(detail.body.courses[1]).toMatchObject({
+      department_name: 'Software and Information Systems',
+    });
+
+    // Different professor returns only their own courses.
+    const morenoList = await request(app).get('/api/professors').query({ q: 'moreno' });
+    const morenoDetail = await request(app).get(`/api/professors/${morenoList.body[0].professor_id}`);
+    expect(morenoDetail.status).toBe(200);
+    expect(morenoDetail.body.courses.map((c: { course_code: string }) => c.course_code)).toEqual([
+      'ITSC 1212',
+      'ITSC 2214',
+    ]);
+  });
+
+  it('returns an empty courses array for a professor with no associated courses', async () => {
+    const dept = await db
+      .selectFrom('departments')
+      .select('department_id')
+      .where('department_name', '=', 'Computer Science')
+      .executeTakeFirstOrThrow();
+
+    const tempProf = await db
+      .insertInto('professors')
+      .values({ department_id: dept.department_id, name: 'No Courses Temp Prof' })
+      .returning('professor_id')
+      .executeTakeFirstOrThrow();
+
+    try {
+      const detail = await request(app).get(`/api/professors/${tempProf.professor_id}`);
+      expect(detail.status).toBe(200);
+      expect(detail.body.name).toBe('No Courses Temp Prof');
+      expect(detail.body.courses).toEqual([]);
+    } finally {
+      await db.deleteFrom('professors').where('professor_id', '=', tempProf.professor_id).execute();
+    }
   });
 
   it('lists departments', async () => {
@@ -226,6 +265,52 @@ describe('professors, departments and users', () => {
     const checkFinal = await request(app).get(`/api/users/${user.user_id}/saved-courses/${courseId}`);
     expect(checkFinal.status).toBe(200);
     expect(checkFinal.body.is_saved).toBe(false);
+  });
+
+  it('returns authenticated user account and saved courses via /me and blocks cross-user access', async () => {
+    const unauthAccount = await request(app).get('/api/users/me/account');
+    expect(unauthAccount.status).toBe(401);
+
+    const unauthSaved = await request(app).get('/api/users/me/saved-courses');
+    expect(unauthSaved.status).toBe(401);
+
+    const maya = await db
+      .selectFrom('users')
+      .select('user_id')
+      .where('username', '=', 'maya_cs')
+      .executeTakeFirstOrThrow();
+
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'jordan@example.com', password: 'password123' });
+    expect(loginRes.status).toBe(200);
+    const jordanCookie = (loginRes.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+
+    const meAccount = await request(app)
+      .get('/api/users/me/account')
+      .set('Cookie', jordanCookie);
+    expect(meAccount.status).toBe(200);
+    expect(meAccount.body).toMatchObject({
+      username: 'jordan_transfer',
+      email: 'jordan@example.com',
+    });
+
+    const meSaved = await request(app)
+      .get('/api/users/me/saved-courses')
+      .set('Cookie', jordanCookie);
+    expect(meSaved.status).toBe(200);
+    expect(meSaved.body).toEqual([]);
+
+    // Logged-in student cannot read another student's private account or saved courses
+    const otherAccount = await request(app)
+      .get(`/api/users/${maya.user_id}/account`)
+      .set('Cookie', jordanCookie);
+    expect(otherAccount.status).toBe(403);
+
+    const otherSaved = await request(app)
+      .get(`/api/users/${maya.user_id}/saved-courses`)
+      .set('Cookie', jordanCookie);
+    expect(otherSaved.status).toBe(403);
   });
 
   it('deletes user account when password is confirmed and rejects invalid attempts', async () => {

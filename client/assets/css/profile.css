@@ -805,3 +805,100 @@ button:hover, .btn:hover {
         flex: 1;
     }
 }
+
+/* ── My Course Requests ── */
+
+.course-request-card {
+    background-color: #f4f6f5;
+    padding: 18px 20px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    border-left: 3px solid #005035;
+}
+
+.course-request-card:last-child {
+    margin-bottom: 0;
+}
+
+.course-request-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.course-request-top h3 {
+    margin: 0;
+    font-size: 17px;
+    color: #005035;
+}
+
+.course-request-code {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background-color: #ffffff;
+    border: 1px solid #d8e2dc;
+    color: #005035;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.request-status-pill {
+    display: inline-block;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.request-status-pending {
+    background-color: #fef6e0;
+    color: #8a5a00;
+    border: 1px solid #f0d794;
+}
+
+.request-status-approved {
+    background-color: #e3eee9;
+    color: #005035;
+    border: 1px solid #b7d7c8;
+}
+
+.request-status-rejected {
+    background-color: #fdecea;
+    color: #b71c1c;
+    border: 1px solid #f5c6cb;
+}
+
+.course-request-meta {
+    font-size: 13px;
+    color: #555555;
+    margin-bottom: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.course-request-rejection {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background-color: #fdecea;
+    border: 1px solid #f5c6cb;
+    color: #8a1c1c;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.course-request-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #005035;
+    text-decoration: underline;
+}

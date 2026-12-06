@@ -3,9 +3,92 @@ import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats } from './helpers.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
-import { endSession } from '../auth/session.js';
+import { endSession, requireAuth } from '../auth/session.js';
 
 const router = Router();
+
+async function fetchUserAccount(userId: number) {
+  return db
+    .selectFrom('users as u')
+    .select([
+      'u.user_id',
+      'u.username',
+      'u.email',
+      'u.profile_picture',
+      'u.saved_courses',
+      'u.created_at',
+      'u.uncc_email',
+      sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified'),
+    ])
+    .where('u.user_id', '=', userId)
+    .executeTakeFirst();
+}
+
+async function fetchUserSavedCourses(userId: number) {
+  const user = await db
+    .selectFrom('users')
+    .select(['saved_courses'])
+    .where('user_id', '=', userId)
+    .executeTakeFirst();
+
+  if (!user) {
+    return null;
+  }
+
+  const savedIds = user.saved_courses ?? [];
+  if (savedIds.length === 0) {
+    return [];
+  }
+
+  return db
+    .selectFrom('courses as c')
+    .innerJoin('departments as d', 'd.department_id', 'c.department_id')
+    .leftJoin('reviews as r', 'r.course_id', 'c.course_id')
+    .select([
+      'c.course_id',
+      'c.course_code',
+      'c.course_name',
+      'c.department_id',
+      'd.department_name',
+      ...reviewStats,
+    ])
+    .where('c.course_id', 'in', savedIds)
+    .groupBy(['c.course_id', 'd.department_name'])
+    .orderBy('c.course_code')
+    .execute();
+}
+
+// GET /api/users/me/account
+// Authenticated user's private account details.
+router.get('/me/account', requireAuth, async (req, res) => {
+  try {
+    const user = await fetchUserAccount(req.user!.user_id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json(user);
+  } catch (error) {
+    console.error('Failed to fetch authenticated user account:', error);
+    res.status(500).json({ error: 'Failed to fetch user account' });
+  }
+});
+
+// GET /api/users/me/saved-courses
+// Authenticated user's saved courses.
+router.get('/me/saved-courses', requireAuth, async (req, res) => {
+  try {
+    const courses = await fetchUserSavedCourses(req.user!.user_id);
+    if (courses === null) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json(courses);
+  } catch (error) {
+    console.error('Failed to fetch authenticated user saved courses:', error);
+    res.status(500).json({ error: 'Failed to fetch saved courses' });
+  }
+});
 
 // GET /api/users/:id
 // Public profile fields only. Email and password_hash are never sent.
@@ -56,21 +139,13 @@ router.get('/:id/account', async (req, res) => {
     return;
   }
 
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only view your own account details' });
+    return;
+  }
+
   try {
-    const user = await db
-      .selectFrom('users as u')
-      .select([
-        'u.user_id',
-        'u.username',
-        'u.email',
-        'u.profile_picture',
-        'u.saved_courses',
-        'u.created_at',
-        'u.uncc_email',
-        sql<boolean>`u.uncc_verified_at is not null`.as('uncc_verified'),
-      ])
-      .where('u.user_id', '=', userId)
-      .executeTakeFirst();
+    const user = await fetchUserAccount(userId);
 
     if (!user) {
       res.status(404).json({ error: 'User not found' });
@@ -90,6 +165,11 @@ router.patch('/:id', async (req, res) => {
   const userId = parseId(req.params.id);
   if (!userId) {
     res.status(400).json({ error: 'User ID must be a positive integer' });
+    return;
+  }
+
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only update your own account' });
     return;
   }
 
@@ -230,6 +310,11 @@ router.patch('/:id/password', async (req, res) => {
     return;
   }
 
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only update your own password' });
+    return;
+  }
+
   const { current_password, new_password } = req.body ?? {};
 
   if (typeof current_password !== 'string' || current_password === '') {
@@ -286,6 +371,11 @@ router.patch('/:id/avatar', async (req, res) => {
     return;
   }
 
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only update your own profile picture' });
+    return;
+  }
+
   const { profile_picture } = req.body ?? {};
   if (!profile_picture || typeof profile_picture !== 'string') {
     res.status(400).json({ error: 'profile_picture is required and must be a string' });
@@ -329,40 +419,18 @@ router.get('/:id/saved-courses', async (req, res) => {
     return;
   }
 
-  try {
-    const user = await db
-      .selectFrom('users')
-      .select(['saved_courses'])
-      .where('user_id', '=', userId)
-      .executeTakeFirst();
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only view your own saved courses' });
+    return;
+  }
 
-    if (!user) {
+  try {
+    const courses = await fetchUserSavedCourses(userId);
+
+    if (courses === null) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-
-    const savedIds = user.saved_courses ?? [];
-    if (savedIds.length === 0) {
-      res.json([]);
-      return;
-    }
-
-    const courses = await db
-      .selectFrom('courses as c')
-      .innerJoin('departments as d', 'd.department_id', 'c.department_id')
-      .leftJoin('reviews as r', 'r.course_id', 'c.course_id')
-      .select([
-        'c.course_id',
-        'c.course_code',
-        'c.course_name',
-        'c.department_id',
-        'd.department_name',
-        ...reviewStats,
-      ])
-      .where('c.course_id', 'in', savedIds)
-      .groupBy(['c.course_id', 'd.department_name'])
-      .orderBy('c.course_code')
-      .execute();
 
     res.json(courses);
   } catch (error) {
@@ -379,6 +447,11 @@ router.get('/:id/saved-courses/:courseId', async (req, res) => {
 
   if (!userId || !courseId) {
     res.status(400).json({ error: 'User ID and Course ID must be positive integers' });
+    return;
+  }
+
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only view your own saved courses' });
     return;
   }
 
@@ -410,6 +483,11 @@ router.post('/:id/saved-courses/:courseId', async (req, res) => {
 
   if (!userId || !courseId) {
     res.status(400).json({ error: 'User ID and Course ID must be positive integers' });
+    return;
+  }
+
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only modify your own saved courses' });
     return;
   }
 
@@ -463,6 +541,11 @@ router.delete('/:id/saved-courses/:courseId', async (req, res) => {
 
   if (!userId || !courseId) {
     res.status(400).json({ error: 'User ID and Course ID must be positive integers' });
+    return;
+  }
+
+  if (req.user && req.user.user_id !== userId) {
+    res.status(403).json({ error: 'You can only modify your own saved courses' });
     return;
   }
 
