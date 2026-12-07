@@ -1,4 +1,4 @@
-import { getCurrentUser, logOut } from "./session.js";
+import { clearLegacySavedStorage, getCurrentUser, logOut } from "./session.js";
 
 // No top-level await: Vite's default build target does not allow it.
 getCurrentUser().then((user) => {
@@ -24,7 +24,7 @@ getCurrentUser().then((user) => {
           await logOut();
         } finally {
           localStorage.removeItem("current_user_id");
-          localStorage.removeItem("savedCourses");
+          clearLegacySavedStorage();
           window.location.assign("/pages/auth/logIn_page.html");
         }
       });

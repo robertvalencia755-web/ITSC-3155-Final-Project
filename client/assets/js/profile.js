@@ -1,7 +1,13 @@
-import { getCurrentUser, deleteAccount } from "./session.js";
+import {
+    API_URL,
+    clearLegacySavedStorage,
+    deleteAccount,
+    getCurrentUser,
+    savedCoursesKey,
+    savedProfessorsKey,
+} from "./session.js";
 
-const API_URL = "http://localhost:3000/api";
-const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
+import DEFAULT_AVATAR from "../images/DefaultProfile.jpeg";
 
 let userId = null;
 
@@ -518,6 +524,9 @@ async function handleDeleteAccountSubmit(e) {
 
         showDeleteStatus("Account deleted successfully! Redirecting...", "success");
         localStorage.removeItem("current_user_id");
+        localStorage.removeItem(savedCoursesKey(targetId));
+        localStorage.removeItem(savedProfessorsKey(targetId));
+        clearLegacySavedStorage();
 
         setTimeout(() => {
             window.location.assign("/pages/auth/logIn_page.html");
@@ -611,7 +620,7 @@ async function getSavedCourses() {
     }
     const apiCourses = await response.json();
     localStorage.setItem(
-        "savedCourses",
+        savedCoursesKey(userId),
         JSON.stringify(apiCourses.map((c) => String(c.course_id)))
     );
     return apiCourses;
@@ -750,13 +759,14 @@ async function loadUserReviews() {
     }
 }
 
-// Fetch and render saved professors (IDs from localStorage → API)
+// Fetch and render saved professors (IDs from per-user localStorage → API)
 async function loadSavedProfessors() {
     if (!savedProfessorsGrid) return;
 
+    const storageKey = savedProfessorsKey(userId);
     let savedIds = [];
     try {
-        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
         savedIds = Array.isArray(stored) ? stored : [];
     } catch {
         savedIds = [];
@@ -953,6 +963,8 @@ async function loadMyCourseRequests() {
 
 // Initialize profile data for the authenticated user
 async function initProfilePage() {
+    clearLegacySavedStorage();
+  
     const activeUser = await getCurrentUser();
     if (!activeUser) {
         return;
@@ -960,9 +972,6 @@ async function initProfilePage() {
 
     const previousUserId = localStorage.getItem("current_user_id");
     userId = String(activeUser.user_id);
-    if (previousUserId && previousUserId !== userId) {
-        localStorage.removeItem("savedCourses");
-    }
     localStorage.setItem("current_user_id", userId);
 
     loadUserProfile();

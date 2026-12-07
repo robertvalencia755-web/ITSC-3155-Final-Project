@@ -1,6 +1,8 @@
 // Talks to the /api/auth routes. Every request sends credentials so the browser
 // includes the httpOnly session cookie the server set at log-in.
-export const API_URL = "http://localhost:3000/api";
+export const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://localhost:3000/api" : "/api");
 
 async function send(path, options = {}) {
   const response = await fetch(`${API_URL}${path}`, {
@@ -48,4 +50,18 @@ export function deleteAccount(userId, password) {
 export function nextPage() {
   const next = new URLSearchParams(window.location.search).get("next");
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/pages/profile.html";
+}
+
+// Per-user localStorage keys so saved courses/professors never leak across accounts.
+export function savedCoursesKey(userId) {
+  return `savedCourses:${userId}`;
+}
+
+export function savedProfessorsKey(userId) {
+  return `savedProfessors:${userId}`;
+}
+
+export function clearLegacySavedStorage() {
+  localStorage.removeItem("savedCourses");
+  localStorage.removeItem("savedProfessors");
 }

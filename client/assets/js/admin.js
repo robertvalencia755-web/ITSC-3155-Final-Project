@@ -79,8 +79,7 @@
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-          throw new Error(data?.error || "The request could not be
-          completed.");
+          throw new Error(data?.error || "The request could not be completed.");
       }
 
       return data;
@@ -338,8 +337,7 @@
       });
   }
 
-  // ── Course Requests Management
-  ───────────────────────────────────────────────
+  // ── Course Requests Management ───────────────────────────────────────────────
 
   async function loadCourseRequests() {
       if (!requestsContainer) return;
@@ -352,8 +350,7 @@
 
       try {
           const [filteredRes, allPendingRes] = await Promise.all([
-              fetch(`${API_URL}/admin/course-requests?status=${encodeURICom
-              ponent(currentFilter)}`, {
+              fetch(`${API_URL}/admin/course-requests?status=${encodeURIComponent(currentFilter)}`, {
                   credentials: "include",
               }),
               currentFilter === "pending"
@@ -367,8 +364,7 @@
 
           if (!filteredRes.ok) {
               const errData = await filteredRes.json().catch(() => ({}));
-              throw new Error(errData.error || "Unable to load course
-              requests.");
+              throw new Error(errData.error || "Unable to load course requests.");
           }
 
           const requests = await filteredRes.json();
@@ -400,8 +396,7 @@
           requestsContainer.replaceChildren();
           const errEl = document.createElement("p");
           errEl.className = "empty-requests-state";
-          errEl.textContent = error.message || "Unable to load course
-          requests.";
+          errEl.textContent = error.message || "Unable to load course requests.";
           requestsContainer.appendChild(errEl);
       }
   }
@@ -583,8 +578,7 @@
       requestsContainer.appendChild(table);
   }
 
-  // ── Approve Modal
-  ────────────────────────────────────────────────────────────
+  // ── Approve Modal ────────────────────────────────────────────────────────────
 
   function openApproveModal(reqItem) {
       if (!approveModal) return;
@@ -664,8 +658,7 @@
           const courseCode = approveCodeInput?.value.trim() ?? "";
           if (!courseCode) {
               if (approveModalError) {
-                  approveModalError.textContent = "Please enter a course
-                  code before approving.";
+                  approveModalError.textContent = "Please enter a course code before approving.";
                   approveModalError.hidden = false;
               }
               approveCodeInput?.focus();
@@ -691,8 +684,7 @@
 
               const data = await response.json().catch(() => ({}));
               if (!response.ok) {
-                  throw new Error(data.error || "Unable to approve course
-                  request.");
+                  throw new Error(data.error || "Unable to approve course request.");
               }
 
               const approvedName = activeApproveRequest.course_name;
@@ -706,8 +698,7 @@
               await loadCourseRequests();
           } catch (error) {
               if (approveModalError) {
-                  approveModalError.textContent = error.message || "Unable
-                  to approve course request.";
+                  approveModalError.textContent = error.message || "Unable to approve course request.";
                   approveModalError.hidden = false;
               }
           } finally {
@@ -719,8 +710,7 @@
       });
   }
 
-  // ── Reject Modal
-  ─────────────────────────────────────────────────────────────
+  // ── Reject Modal ─────────────────────────────────────────────────────────────
 
   function openRejectModal(reqItem) {
       if (!rejectModal) return;
@@ -789,8 +779,7 @@
 
           try {
               const response = await fetch(
-                  `${API_URL}/admin/course-requests/${activeRejectRequest.r
-                  equest_id}/reject`,
+                  `${API_URL}/admin/course-requests/${activeRejectRequest.request_id}/reject`,
                   {
                       method: "POST",
                       credentials: "include",
@@ -804,8 +793,7 @@
 
               const data = await response.json().catch(() => ({}));
               if (!response.ok) {
-                  throw new Error(data.error || "Unable to reject course
-                  request.");
+                  throw new Error(data.error || "Unable to reject course request.");
               }
 
               const rejectedName = activeRejectRequest.course_name;
@@ -815,8 +803,7 @@
               await loadCourseRequests();
           } catch (error) {
               if (rejectModalError) {
-                  rejectModalError.textContent = error.message || "Unable
-                  to reject course request.";
+                  rejectModalError.textContent = error.message || "Unable to reject course request.";
                   rejectModalError.hidden = false;
               }
           } finally {

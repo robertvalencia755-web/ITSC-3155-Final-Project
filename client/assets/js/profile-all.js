@@ -6,13 +6,16 @@
  *   ?type=professors → all saved professors
  */
 
-const API_URL = "http://localhost:3000/api";
-const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
+import {
+    API_URL,
+    clearLegacySavedStorage,
+    getCurrentUser,
+    savedCoursesKey,
+    savedProfessorsKey,
+} from "./session.js";
+import DEFAULT_AVATAR from "../images/DefaultProfile.jpeg";
 
-const userId =
-    new URLSearchParams(window.location.search).get("user_id") ||
-    localStorage.getItem("current_user_id") ||
-    "1";
+let userId = new URLSearchParams(window.location.search).get("user_id") || null;
 
 const params = new URLSearchParams(window.location.search);
 const type = params.get("type"); // 'reviews' | 'courses' | 'professors'
@@ -98,9 +101,10 @@ async function loadAllReviews() {
 // ── Saved Courses ─────────────────────────────────────────────────────────────
 
 async function getSavedCourses() {
+    const storageKey = savedCoursesKey(userId);
     let savedIds = [];
     try {
-        const stored = JSON.parse(localStorage.getItem("savedCourses") || "[]");
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
         savedIds = Array.isArray(stored) ? stored.map(String) : [];
     } catch {
         savedIds = [];
@@ -116,10 +120,10 @@ async function getSavedCourses() {
         console.warn("Could not fetch saved courses from API:", err);
     }
 
-    // Seed localStorage if it was never initialized and backend has courses
-    if (localStorage.getItem("savedCourses") === null && apiCourses.length > 0) {
+    // Seed per-user localStorage if it was never initialized and backend has courses
+    if (localStorage.getItem(storageKey) === null && apiCourses.length > 0) {
         savedIds = apiCourses.map((c) => String(c.course_id));
-        localStorage.setItem("savedCourses", JSON.stringify(savedIds));
+        localStorage.setItem(storageKey, JSON.stringify(savedIds));
         return apiCourses;
     }
 
@@ -206,9 +210,10 @@ async function loadAllProfessors() {
     setTitle("Saved Professors");
     if (!contentEl) return;
 
+    const storageKey = savedProfessorsKey(userId);
     let savedIds = [];
     try {
-        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
         savedIds = Array.isArray(stored) ? stored : [];
     } catch {
         savedIds = [];
@@ -281,18 +286,33 @@ async function loadAllProfessors() {
 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
-switch (type) {
-    case "reviews":
-        loadAllReviews();
-        break;
-    case "courses":
-        loadAllCourses();
-        break;
-    case "professors":
-        loadAllProfessors();
-        break;
-    default:
-        setTitle("Not Found");
-        showError("Invalid section. Please go back to your profile.");
-        break;
+async function initProfileAll() {
+    clearLegacySavedStorage();
+
+    if (!userId) {
+        const user = await getCurrentUser();
+        if (!user || !user.user_id) {
+            return;
+        }
+        userId = String(user.user_id);
+        localStorage.setItem("current_user_id", userId);
+    }
+
+    switch (type) {
+        case "reviews":
+            loadAllReviews();
+            break;
+        case "courses":
+            loadAllCourses();
+            break;
+        case "professors":
+            loadAllProfessors();
+            break;
+        default:
+            setTitle("Not Found");
+            showError("Invalid section. Please go back to your profile.");
+            break;
+    }
 }
+
+initProfileAll();

@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:3000/api";
+import { API_URL, clearLegacySavedStorage, getCurrentUser, savedProfessorsKey } from "./session.js";
 
 const professorId = new URLSearchParams(window.location.search).get("id");
 
@@ -223,17 +223,17 @@ function getPercentage(value, max) {
 
 // ── Favorite / Save professor ─────────────────────────────────────────────────
 
-function getSavedProfessors() {
+function getSavedProfessors(storageKey) {
     try {
-        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
         return Array.isArray(stored) ? stored : [];
     } catch {
         return [];
     }
 }
 
-function setSavedProfessors(list) {
-    localStorage.setItem("savedProfessors", JSON.stringify(list));
+function setSavedProfessors(storageKey, list) {
+    localStorage.setItem(storageKey, JSON.stringify(list));
 }
 
 function updateFavoriteButton(saved) {
@@ -243,20 +243,33 @@ function updateFavoriteButton(saved) {
     favoriteBtn.setAttribute("aria-pressed", String(saved));
 }
 
-function initFavoriteButton() {
+async function initFavoriteButton() {
     if (!favoriteBtn) return;
 
-    const saved = getSavedProfessors().includes(professorId);
+    clearLegacySavedStorage();
+
+    const user = await getCurrentUser();
+    if (!user || !user.user_id) {
+        updateFavoriteButton(false);
+        favoriteBtn.addEventListener("click", () => {
+            const next = encodeURIComponent(window.location.pathname + window.location.search);
+            window.location.assign(`/pages/auth/logIn_page.html?next=${next}`);
+        });
+        return;
+    }
+
+    const storageKey = savedProfessorsKey(user.user_id);
+    const saved = getSavedProfessors(storageKey).includes(professorId);
     updateFavoriteButton(saved);
 
     favoriteBtn.addEventListener("click", () => {
-        let list = getSavedProfessors();
+        let list = getSavedProfessors(storageKey);
         if (list.includes(professorId)) {
             list = list.filter((id) => id !== professorId);
         } else {
             list.push(professorId);
         }
-        setSavedProfessors(list);
+        setSavedProfessors(storageKey, list);
         updateFavoriteButton(list.includes(professorId));
     });
 }

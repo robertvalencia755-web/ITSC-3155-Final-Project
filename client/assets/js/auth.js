@@ -1,4 +1,4 @@
-import { getCurrentUser, logIn, nextPage, signUp } from "./session.js";
+import { clearLegacySavedStorage, getCurrentUser, logIn, nextPage, signUp } from "./session.js";
 
 const loginForm = document.querySelector("#login-form");
 const signupForm = document.querySelector("#signup-form");
@@ -63,6 +63,7 @@ form.addEventListener("submit", async (event) => {
     } else {
       result = await signUp(data.get("email").trim(), data.get("username").trim(), data.get("password"));
     }
+    clearLegacySavedStorage();
     if (result && result.user_id) {
       const previousUserId = localStorage.getItem("current_user_id");
       if (previousUserId && previousUserId !== String(result.user_id)) {
