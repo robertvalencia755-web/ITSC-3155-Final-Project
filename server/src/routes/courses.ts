@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
-import { requireAuth } from '../auth/session.js';
+import { CourseServiceError, createCourseRecord } from '../services/courseService.js';
+import { requireAdmin } from '../auth/session.js';
 
 const router = Router();
 
@@ -77,7 +78,7 @@ router.get('/', async (req, res) => {
 
 // POST /api/courses
 // Submit a course for administrator approval.
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   const { course_code, course_name } = req.body ?? {};
   const rawDepartmentId = req.body?.department_id;
 
@@ -100,104 +101,22 @@ router.post('/', requireAuth, async (req, res) => {
     return;
   }
 
-  const normalizedCode = course_code.trim().toUpperCase();
-  const normalizedName = course_name.trim();
-
-  if (
-    normalizedCode.length > 30 ||
-    normalizedName.length > 200
-  ) {
-    res.status(400).json({
-      error: 'Course code or course name exceeds the maximum length',
-    });
-    return;
-  }
-
-  if (!req.user) {
-    res.status(401).json({
-      error: 'You need to log in first',
-    });
-    return;
-  }
-
   try {
-    const userId = req.user.user_id;
-
-    const result = await db.transaction().execute(async (trx) => {
-        const department = await trx
-            .selectFrom('departments')
-            .select('department_id')
-            .where('department_id', '=', departmentId)
-            .forUpdate()
-            .executeTakeFirst();
-
-        if (!department) {
-            return { outcome: 'department_not_found' } as const;
-        }
-
-        const existingCourse = await trx
-            .selectFrom('courses')
-            .select('course_id')
-            .where('department_id', '=', departmentId)
-            .where(sql`upper(trim(course_code))`, '=', normalizedCode)
-            .executeTakeFirst();
-
-        if (existingCourse) {
-            return { outcome: 'duplicate' } as const;
-        }
-
-        const request = await trx
-            .insertInto('course_requests')
-            .values({
-                user_id: userId,
-                department_id: departmentId,
-                course_code: normalizedCode,
-                course_name: normalizedName,
-                status: 'pending',
-            })
-            .returningAll()
-            .executeTakeFirstOrThrow();
-
-        return { outcome: 'submitted', request } as const;
+    const newCourse = await createCourseRecord(db, {
+      department_id: departmentId,
+      course_code,
+      course_name,
     });
 
-    if (result.outcome === 'department_not_found') {
-        res.status(400).json({
-            error: 'Department not found',
-        });
-        return;
-    }
-
-    if (result.outcome === 'duplicate') {
-        res.status(409).json({
-            error: 'A course with this code already exists in this department',
-        });
-        return;
-    }
-
-    res.status(201).json({
-        message: 'Course submitted for administrator approval',
-        request: result.request,
-        });
-} catch (error) {
-
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
-      res.status(409).json({
-        error: 'A pending request for this course already exists',
-      });
+    res.status(201).json(newCourse);
+  } catch (error) {
+    if (error instanceof CourseServiceError) {
+      res.status(error.status).json({ error: error.message });
       return;
     }
 
-    console.error('Failed to submit course request:', error);
-
-    res.status(500).json({
-      error: 'Failed to submit course request',
-    });
+    console.error('Failed to add course:', error);
+    res.status(500).json({ error: 'Failed to add course' });
   }
 });
 

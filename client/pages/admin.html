@@ -102,51 +102,113 @@
 
             </section>
 
-            <!-- Course request management -->
-            <section class="admin-panel">
-
-                <div class="panel-heading">
-                    <div>
-                        <h2>Pending Course Requests</h2>
-                        <p>Approve requested courses to publish them in the catalogue.</p>
+           
+           <!-- Course Requests Management Section -->
+                <section class="requests-section"
+                id="course-requests-section"
+                aria-labelledby="course-requests-heading">
+                    <div class="requests-header">
+                        <div>
+                            <p class="eyebrow">CATALOGUE SUBMISSIONS</p>
+                            <h2 id="course-requests-heading">Course
+                            Requests</h2>
+                            <p>Review student-submitted course requests and
+                            approve them into the catalogue.</p>
+                        </div>
+                        <span class="pending-counter-pill"
+                        id="pending-requests-count">0 Pending</span>
+                    </div>
+    
+                    <div class="requests-toolbar" role="tablist"
+                    aria-label="Filter course requests">
+                        <button type="button" class="filter-tab-btn active"
+                        data-status-filter="all">All Requests</button>
+                        <button type="button" class="filter-tab-btn"
+                        data-status-filter="pending">Pending
+                        Requests</button>
+                        <button type="button" class="filter-tab-btn"
+                        data-status-filter="approved">Approved
+                        Requests</button>
+                        <button type="button" class="filter-tab-btn"
+                        data-status-filter="rejected">Rejected
+                        Requests</button>
                     </div>
 
-                    <button type="button" class="admin-button secondary"
-                            id="refresh-requests">
-                        Refresh
-                    </button>
-                </div>
+                    <div id="admin-requests-feedback" class="admin-feedback"
+                    role="status" hidden></div>
 
-                <div class="table-container" tabindex="0"
-                     role="region" aria-label="Pending course requests table">
-
-                    <table class="admin-table">
-                        <caption class="visually-hidden">
-                            Courses awaiting administrator approval
-                        </caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Course Code</th>
-                                <th scope="col">Course Name</th>
-                                <th scope="col">Department</th>
-                                <th scope="col">Requested By</th>
-                                <th scope="col">Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="requests-list">
-                            <tr>
-                                <td colspan="5">Loading course requests...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                </div>
-
-            </section>
-
+                    <div id="course-requests-container"
+                    class="requests-table-wrap">
+                        <p class="empty-requests-state">Loading course
+                        requests...</p>
+                    </div>
+                </section>
         </section>
     </main>
+
+    <!-- Approve Course Request Modal -->
+    <div class="admin-modal-backdrop" id="approve-request-modal" role="dialog" aria-modal="true" aria-labelledby="approve-modal-title" hidden>
+        <div class="admin-modal-card">
+            <div class="admin-modal-header">
+                <h3 id="approve-modal-title">Approve Course Request</h3>
+                <button type="button" class="admin-modal-close" id="approve-modal-close" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div class="admin-modal-summary" id="approve-modal-summary"></div>
+            <div class="duplicate-warning" id="approve-duplicate-warning" hidden></div>
+
+            <form id="approve-request-form" novalidate>
+                <div class="admin-form-group">
+                    <label for="approve-course-code">Course Code (required for catalogue)</label>
+                    <input
+                        type="text"
+                        id="approve-course-code"
+                        maxlength="30"
+                        placeholder="e.g., ITSC 4155"
+                        required
+                    >
+                </div>
+
+                <div class="admin-modal-error" id="approve-modal-error" role="alert" hidden></div>
+
+                <div class="admin-modal-actions">
+                    <button type="button" class="admin-btn admin-btn-secondary" id="approve-modal-cancel">Cancel</button>
+                    <button type="submit" class="admin-btn admin-btn-approve" id="approve-modal-submit">Approve &amp; Add Course</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reject Course Request Modal -->
+    <div class="admin-modal-backdrop" id="reject-request-modal" role="dialog" aria-modal="true" aria-labelledby="reject-modal-title" hidden>
+        <div class="admin-modal-card">
+            <div class="admin-modal-header">
+                <h3 id="reject-modal-title">Reject Course Request</h3>
+                <button type="button" class="admin-modal-close" id="reject-modal-close" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div class="admin-modal-summary" id="reject-modal-summary"></div>
+
+            <form id="reject-request-form" novalidate>
+                <div class="admin-form-group">
+                    <label for="reject-reason-input">Rejection Reason (optional)</label>
+                    <textarea
+                        id="reject-reason-input"
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Explain why this request was rejected (visible to the requesting student)..."
+                    ></textarea>
+                </div>
+
+                <div class="admin-modal-error" id="reject-modal-error" role="alert" hidden></div>
+
+                <div class="admin-modal-actions">
+                    <button type="button" class="admin-btn admin-btn-secondary" id="reject-modal-cancel">Cancel</button>
+                    <button type="submit" class="admin-btn admin-btn-danger" id="reject-modal-submit">Reject Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <footer class="footer">
         <div class="footer-bottom">

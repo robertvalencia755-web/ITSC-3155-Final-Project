@@ -40,35 +40,32 @@
             </button>
         </section>
 
-        <div class="professor-layout">
-
-            <!-- Left: Aggregate Stats -->
-            <section class="card-section">
-                <div class="section-heading">
-                    <h2>Overall Statistics</h2>
-                    <p>Aggregate across all courses taught</p>
-                </div>
-
-                <div id="professor-stats">
-                    <p class="loading-message">Loading statistics...</p>
-                </div>
-            </section>
-
-            <!-- Right Column -->
-            <div class="right-column">
-
-                <!-- Courses Taught -->
-                <section class="card-section">
-                    <h2>Courses Taught</h2>
-
-                    <div id="courses-list">
-                        <p class="loading-message">Loading courses...</p>
-                    </div>
-                </section>
-
+        <!-- Top Section: Aggregate Professor Statistics -->
+        <section class="card-section">
+            <div class="section-heading">
+                <h2>Overall Statistics</h2>
+                <p>Aggregate across all courses taught</p>
             </div>
 
-        </div>
+            <div id="professor-stats">
+                <p class="loading-message">Loading statistics...</p>
+            </div>
+        </section>
+
+        <!-- Bottom Section: Courses Taught -->
+        <section class="card-section courses-section" aria-labelledby="courses-taught-heading">
+            <div class="section-heading courses-section-heading">
+                <div>
+                    <h2 id="courses-taught-heading">Courses Taught by This Professor</h2>
+                    <p>Select a course to view full course details and student reviews</p>
+                </div>
+                <span id="courses-count" class="courses-count-pill" hidden></span>
+            </div>
+
+            <div id="courses-list" class="courses-grid">
+                <p class="loading-message">Loading courses...</p>
+            </div>
+        </section>
 
     </main>
 
