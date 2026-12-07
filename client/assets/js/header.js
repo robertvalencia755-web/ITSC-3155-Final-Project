@@ -1,5 +1,6 @@
 
 import { getCurrentUser } from "./session.js";
+import logoUrl from "../images/FInal CourseLen Logo Design.png";
 
 const header = document.querySelector("[data-site-header]");
 
@@ -39,7 +40,7 @@ if (user) {
     logo.className = "site-logo";
 
     const logoImage = document.createElement("img");
-    logoImage.src = "../assets/images/FInal CourseLen Logo Design.png";
+    logoImage.src = logoUrl;
     logoImage.alt = "CourseLens Home";
     logo.appendChild(logoImage);
 

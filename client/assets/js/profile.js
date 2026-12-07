@@ -7,7 +7,7 @@ import {
     savedProfessorsKey,
 } from "./session.js";
 
-const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
+import DEFAULT_AVATAR from "../images/DefaultProfile.jpeg";
 
 let userId = new URLSearchParams(window.location.search).get("user_id") || null;
 
