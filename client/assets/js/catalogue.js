@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:3000/api";
+import { API_URL } from "./session.js";
 
 const searchForm = document.querySelector("#catalogue-search-form");
 const searchInput = document.querySelector("#course-search");

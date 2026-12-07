@@ -1,6 +1,8 @@
 // Talks to the /api/auth routes. Every request sends credentials so the browser
 // includes the httpOnly session cookie the server set at log-in.
-export const API_URL = "http://localhost:3000/api";
+export const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://localhost:3000/api" : "/api");
 
 async function send(path, options = {}) {
   const response = await fetch(`${API_URL}${path}`, {

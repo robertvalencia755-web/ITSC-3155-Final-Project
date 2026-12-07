@@ -1,4 +1,5 @@
 
+import { API_URL } from "./session.js";
 import {
   createIcons,
   Search,
@@ -31,7 +32,7 @@ searchForm.addEventListener("submit", async (event) => {
 
   try {
     const response = await fetch(
-      `http://localhost:3000/api/courses?q=${encodeURIComponent(query)}`
+      `${API_URL}/courses?q=${encodeURIComponent(query)}`
     );
 
     if (!response.ok) {

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-const API_URL = "http://localhost:3000/api";
+import { API_URL } from "./session.js";
 
 function CourseStats() {
     const [course, setCourse] = useState(null);

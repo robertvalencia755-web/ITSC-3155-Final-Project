@@ -1,6 +1,5 @@
-import { getCurrentUser, deleteAccount } from "./session.js";
+import { API_URL, getCurrentUser, deleteAccount } from "./session.js";
 
-const API_URL = "http://localhost:3000/api";
 const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
 
 const userId = new URLSearchParams(window.location.search).get("user_id") || localStorage.getItem("current_user_id") || "1";

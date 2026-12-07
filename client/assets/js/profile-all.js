@@ -6,7 +6,7 @@
  *   ?type=professors → all saved professors
  */
 
-const API_URL = "http://localhost:3000/api";
+import { API_URL } from "./session.js";
 const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
 
 const userId =
