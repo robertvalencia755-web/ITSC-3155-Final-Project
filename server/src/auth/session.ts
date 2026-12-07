@@ -56,6 +56,18 @@ function sessionToken(req: Request): string | undefined {
   return parseCookies(req.headers.cookie)[SESSION_COOKIE];
 }
 
+const useCrossSiteCookie =
+  process.env.NODE_ENV === 'production' ||
+  process.env.RENDER === 'true' ||
+  (process.env.CLIENT_ORIGIN ?? '').startsWith('https://');
+
+const cookieOptions = {
+  httpOnly: true, // page JavaScript cannot read it, so an injected script cannot steal it
+  sameSite: (useCrossSiteCookie ? 'none' : 'lax') as 'none' | 'lax',
+  secure: useCrossSiteCookie, // required by browsers when sameSite is 'none'
+  path: '/',
+};
+
 // Creates a session row and sets the cookie. The raw token only ever lives in the cookie.
 export async function startSession(res: Response, userId: number): Promise<void> {
   const token = randomBytes(32).toString('hex');
@@ -69,10 +81,7 @@ export async function startSession(res: Response, userId: number): Promise<void>
     .execute();
 
   res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true, // page JavaScript cannot read it, so an injected script cannot steal it
-    sameSite: 'lax', // not sent on POSTs from other sites
-    secure: process.env.NODE_ENV === 'production', // HTTPS only once deployed
-    path: '/',
+    ...cookieOptions,
     maxAge: SESSION_MS,
   });
 }
@@ -82,7 +91,7 @@ export async function endSession(req: Request, res: Response): Promise<void> {
   if (token) {
     await db.deleteFrom('sessions').where('token_hash', '=', hashToken(token)).execute();
   }
-  res.clearCookie(SESSION_COOKIE, { path: '/' });
+  res.clearCookie(SESSION_COOKIE, cookieOptions);
 }
 
 // Runs on every request. Sets req.user when the cookie points at a live session.
