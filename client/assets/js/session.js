@@ -51,3 +51,17 @@ export function nextPage() {
   const next = new URLSearchParams(window.location.search).get("next");
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/pages/profile.html";
 }
+
+// Per-user localStorage keys so saved courses/professors never leak across accounts.
+export function savedCoursesKey(userId) {
+  return `savedCourses:${userId}`;
+}
+
+export function savedProfessorsKey(userId) {
+  return `savedProfessors:${userId}`;
+}
+
+export function clearLegacySavedStorage() {
+  localStorage.removeItem("savedCourses");
+  localStorage.removeItem("savedProfessors");
+}

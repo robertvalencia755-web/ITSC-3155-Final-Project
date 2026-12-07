@@ -169,7 +169,7 @@ router.post('/forgot-password', async (req, res, next) => {
         .execute();
 
       const { error: sendError } = await resend.emails.send({
-        from: 'CourseLens <onboarding@resend.dev>',
+        from: 'CourseLens <noreply@courselens.shop>',
         to: email,
         subject: 'Your CourseLens password reset code',
         html: `

@@ -1,8 +1,15 @@
-import { API_URL, getCurrentUser, deleteAccount } from "./session.js";
+import {
+    API_URL,
+    clearLegacySavedStorage,
+    deleteAccount,
+    getCurrentUser,
+    savedCoursesKey,
+    savedProfessorsKey,
+} from "./session.js";
 
 const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
 
-const userId = new URLSearchParams(window.location.search).get("user_id") || localStorage.getItem("current_user_id") || "1";
+let userId = new URLSearchParams(window.location.search).get("user_id") || null;
 
 const profileAvatarImg = document.querySelector("#profile-avatar-img");
 const avatarContainer = document.querySelector("#avatar-container");
@@ -514,6 +521,9 @@ async function handleDeleteAccountSubmit(e) {
 
         showDeleteStatus("Account deleted successfully! Redirecting...", "success");
         localStorage.removeItem("current_user_id");
+        localStorage.removeItem(savedCoursesKey(targetId));
+        localStorage.removeItem(savedProfessorsKey(targetId));
+        clearLegacySavedStorage();
 
         setTimeout(() => {
             window.location.assign("/pages/auth/logIn_page.html");
@@ -597,11 +607,12 @@ function refreshSavedSeeAll() {
     }
 }
 
-// Fetch all saved courses for the user (from localStorage + backend API)
+// Fetch all saved courses for the user (from per-user localStorage + backend API)
 async function getSavedCourses() {
+    const storageKey = savedCoursesKey(userId);
     let savedIds = [];
     try {
-        const stored = JSON.parse(localStorage.getItem("savedCourses") || "[]");
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
         savedIds = Array.isArray(stored) ? stored.map(String) : [];
     } catch {
         savedIds = [];
@@ -617,10 +628,10 @@ async function getSavedCourses() {
         console.warn("Could not fetch saved courses from API:", err);
     }
 
-    // Seed localStorage if it was never initialized and backend has courses
-    if (localStorage.getItem("savedCourses") === null && apiCourses.length > 0) {
+    // Seed per-user localStorage if it was never initialized and backend has courses
+    if (localStorage.getItem(storageKey) === null && apiCourses.length > 0) {
         savedIds = apiCourses.map((c) => String(c.course_id));
-        localStorage.setItem("savedCourses", JSON.stringify(savedIds));
+        localStorage.setItem(storageKey, JSON.stringify(savedIds));
         return apiCourses;
     }
 
@@ -779,13 +790,14 @@ async function loadUserReviews() {
     }
 }
 
-// Fetch and render saved professors (IDs from localStorage → API)
+// Fetch and render saved professors (IDs from per-user localStorage → API)
 async function loadSavedProfessors() {
     if (!savedProfessorsGrid) return;
 
+    const storageKey = savedProfessorsKey(userId);
     let savedIds = [];
     try {
-        const stored = JSON.parse(localStorage.getItem("savedProfessors") || "[]");
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
         savedIds = Array.isArray(stored) ? stored : [];
     } catch {
         savedIds = [];
@@ -871,11 +883,26 @@ async function loadSavedProfessors() {
     }
 }
 
-// Initialize profile data
-loadUserProfile();
-loadSavedCourses();
-loadSavedProfessors();
-loadUserReviews();
+// Initialize profile data once the authenticated user ID is resolved
+async function initProfile() {
+    clearLegacySavedStorage();
+
+    if (!userId) {
+        const user = await getCurrentUser();
+        if (!user || !user.user_id) {
+            return;
+        }
+        userId = String(user.user_id);
+        localStorage.setItem("current_user_id", userId);
+    }
+
+    loadUserProfile();
+    loadSavedCourses();
+    loadSavedProfessors();
+    loadUserReviews();
+}
+
+initProfile();
 
 // ── Tab switching (Saved Courses / Saved Professors) ─────────────────────────
 

@@ -1,5 +1,5 @@
 
-import { API_URL } from "./session.js";
+import { API_URL, clearLegacySavedStorage, getCurrentUser, savedCoursesKey } from "./session.js";
 
 const courseId = new URLSearchParams(window.location.search).get("id");
 
@@ -147,13 +147,33 @@ function displayReviews(reviews) {
     });
 }
 
-// Save and unsave the currently displayed course.
-if (saveButton && courseId && /^\d+$/.test(courseId)) {
+// Save and unsave the currently displayed course for the signed-in user.
+async function initSaveCourseButton() {
+    if (!saveButton || !courseId || !/^\d+$/.test(courseId)) return;
+
+    clearLegacySavedStorage();
+
+    const user = await getCurrentUser();
+    if (!user || !user.user_id) {
+        saveButton.textContent = "☆ Save Course";
+        saveButton.classList.remove("saved");
+        saveButton.setAttribute("aria-pressed", "false");
+        saveButton.addEventListener("click", () => {
+            const next = encodeURIComponent(window.location.pathname + window.location.search);
+            window.location.assign(`/pages/auth/logIn_page.html?next=${next}`);
+        });
+        return;
+    }
+
+    const currentUserId = String(user.user_id);
+    localStorage.setItem("current_user_id", currentUserId);
+    const storageKey = savedCoursesKey(currentUserId);
+
     let savedCourses = [];
 
     try {
         const storedCourses = JSON.parse(
-            localStorage.getItem("savedCourses") || "[]"
+            localStorage.getItem(storageKey) || "[]"
         );
 
         if (Array.isArray(storedCourses)) {
@@ -162,8 +182,6 @@ if (saveButton && courseId && /^\d+$/.test(courseId)) {
     } catch {
         savedCourses = [];
     }
-
-    const currentUserId = localStorage.getItem("current_user_id") || "1";
 
     function updateSaveButton() {
         const isSaved = savedCourses.includes(String(courseId));
@@ -175,19 +193,17 @@ if (saveButton && courseId && /^\d+$/.test(courseId)) {
 
     updateSaveButton();
 
-    // If localStorage was never initialized, try seeding from user's backend saved courses
-    if (localStorage.getItem("savedCourses") === null) {
-        fetch(`${API_URL}/users/${currentUserId}/saved-courses`)
-            .then((r) => (r.ok ? r.json() : []))
-            .then((courses) => {
-                if (Array.isArray(courses)) {
-                    savedCourses = courses.map((c) => String(c.course_id));
-                    localStorage.setItem("savedCourses", JSON.stringify(savedCourses));
-                    updateSaveButton();
-                }
-            })
-            .catch(() => {});
-    }
+    // Sync from the signed-in user's backend saved courses
+    fetch(`${API_URL}/users/${currentUserId}/saved-courses`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((courses) => {
+            if (Array.isArray(courses)) {
+                savedCourses = courses.map((c) => String(c.course_id));
+                localStorage.setItem(storageKey, JSON.stringify(savedCourses));
+                updateSaveButton();
+            }
+        })
+        .catch(() => {});
 
     saveButton.addEventListener("click", () => {
         const strId = String(courseId);
@@ -198,7 +214,7 @@ if (saveButton && courseId && /^\d+$/.test(courseId)) {
             savedCourses.push(strId);
         }
 
-        localStorage.setItem("savedCourses", JSON.stringify(savedCourses));
+        localStorage.setItem(storageKey, JSON.stringify(savedCourses));
 
         updateSaveButton();
 
@@ -209,3 +225,5 @@ if (saveButton && courseId && /^\d+$/.test(courseId)) {
         }).catch(() => {});
     });
 }
+
+initSaveCourseButton();
