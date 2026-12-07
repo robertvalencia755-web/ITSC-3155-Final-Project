@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { Resend } from 'resend';
 import { db } from '../db/database.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
@@ -243,7 +243,7 @@ router.post('/verify-reset-code', async (req, res, next) => {
       .execute();
 
     // Issue a fresh short-lived reset token (also hashed) the client passes to /reset-password.
-    const resetToken = String(randomInt(0, 2 ** 48)).padStart(15, '0') + String(user.user_id);
+    const resetToken = randomBytes(32).toString('hex');
     const resetHash  = createHash('sha256').update(resetToken).digest('hex');
     const resetExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 min
 
