@@ -9,6 +9,7 @@ import usersRouter from "./routes/users.js";
 import authRouter from "./routes/auth.js";
 import adminRouter from "./routes/admin.js";
 import unccRouter from "./routes/uncc.js";
+import courseRequestsRouter from "./routes/courseRequests.js";
 import { loadUser } from "./auth/session.js";
 
 const app = express();
@@ -41,6 +42,7 @@ app.get("/health", (req, res) => {
 app.use("/api/auth/uncc", unccRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/course-requests", courseRequestsRouter);
 app.use("/api/courses", coursesRouter);
 app.use("/api/departments", departmentsRouter);
 app.use("/api/professors", professorsRouter);

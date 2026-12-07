@@ -3,7 +3,7 @@ import { getCurrentUser, deleteAccount } from "./session.js";
 const API_URL = "http://localhost:3000/api";
 const DEFAULT_AVATAR = "/assets/images/DefaultProfile.jpeg";
 
-const userId = new URLSearchParams(window.location.search).get("user_id") || localStorage.getItem("current_user_id") || "1";
+let userId = null;
 
 const profileAvatarImg = document.querySelector("#profile-avatar-img");
 const avatarContainer = document.querySelector("#avatar-container");
@@ -36,6 +36,8 @@ const uploadStatus = document.querySelector("#upload-status");
 const savedCoursesGrid    = document.querySelector("#saved-courses-grid");
 const savedProfessorsGrid = document.querySelector("#saved-professors-grid");
 const userReviewsList     = document.querySelector("#user-reviews-list");
+const myCourseRequestsSection = document.querySelector("#my-course-requests");
+const myCourseRequestsList    = document.querySelector("#my-course-requests-list");
 
 const deleteAccountBtn = document.querySelector("#delete-account-btn");
 const deleteAccountModal = document.querySelector("#delete-account-modal");
@@ -59,13 +61,12 @@ const changePasswordSaveBtn = document.querySelector("#change-password-save-btn"
 
 let pendingAvatarDataUrl = null;
 
-// Fetch and populate profile information
+// Fetch and populate profile information for the authenticated user
 async function loadUserProfile() {
     try {
-        let response = await fetch(`${API_URL}/users/${userId}/account`);
-        if (!response.ok) {
-            response = await fetch(`${API_URL}/users/${userId}`);
-        }
+        const response = await fetch(`${API_URL}/users/me/account`, {
+            credentials: "include",
+        });
         if (!response.ok) {
             throw new Error(`Failed to load profile (status ${response.status})`);
         }
@@ -181,6 +182,7 @@ async function saveAvatar() {
 
         const response = await fetch(`${API_URL}/users/${userId}/avatar`, {
             method: "PATCH",
+            credentials: "include",
             headers: {
                 "Content-Type": "application/json",
             },
@@ -380,6 +382,7 @@ async function handleEditFieldSubmit(e) {
 
         const response = await fetch(`${API_URL}/users/${userId}`, {
             method: "PATCH",
+            credentials: "include",
             headers: {
                 "Content-Type": "application/json",
             },
@@ -598,52 +601,19 @@ function refreshSavedSeeAll() {
     }
 }
 
-// Fetch all saved courses for the user (from localStorage + backend API)
+// Fetch all saved courses for the authenticated user from the backend API
 async function getSavedCourses() {
-    let savedIds = [];
-    try {
-        const stored = JSON.parse(localStorage.getItem("savedCourses") || "[]");
-        savedIds = Array.isArray(stored) ? stored.map(String) : [];
-    } catch {
-        savedIds = [];
+    const response = await fetch(`${API_URL}/users/me/saved-courses`, {
+        credentials: "include",
+    });
+    if (!response.ok) {
+        throw new Error(`Failed to fetch saved courses (status ${response.status})`);
     }
-
-    let apiCourses = [];
-    try {
-        const response = await fetch(`${API_URL}/users/${userId}/saved-courses`);
-        if (response.ok) {
-            apiCourses = await response.json();
-        }
-    } catch (err) {
-        console.warn("Could not fetch saved courses from API:", err);
-    }
-
-    // Seed localStorage if it was never initialized and backend has courses
-    if (localStorage.getItem("savedCourses") === null && apiCourses.length > 0) {
-        savedIds = apiCourses.map((c) => String(c.course_id));
-        localStorage.setItem("savedCourses", JSON.stringify(savedIds));
-        return apiCourses;
-    }
-
-    const coursesMap = new Map();
-    apiCourses.forEach((c) => coursesMap.set(String(c.course_id), c));
-
-    const missingIds = savedIds.filter((id) => !coursesMap.has(String(id)));
-    if (missingIds.length > 0) {
-        const fetched = await Promise.all(
-            missingIds.map((id) =>
-                fetch(`${API_URL}/courses/${id}`)
-                    .then((r) => (r.ok ? r.json() : null))
-                    .catch(() => null)
-            )
-        );
-        fetched.filter(Boolean).forEach((c) => coursesMap.set(String(c.course_id), c));
-    }
-
-    if (savedIds.length > 0) {
-        return savedIds.map((id) => coursesMap.get(String(id))).filter(Boolean);
-    }
-
+    const apiCourses = await response.json();
+    localStorage.setItem(
+        "savedCourses",
+        JSON.stringify(apiCourses.map((c) => String(c.course_id)))
+    );
     return apiCourses;
 }
 
@@ -872,11 +842,137 @@ async function loadSavedProfessors() {
     }
 }
 
-// Initialize profile data
-loadUserProfile();
-loadSavedCourses();
-loadSavedProfessors();
-loadUserReviews();
+// Fetch and render the logged-in student's course requests
+async function loadMyCourseRequests() {
+    if (!myCourseRequestsList) return;
+
+    try {
+        const activeUser = await getCurrentUser();
+        if (!activeUser) {
+            if (myCourseRequestsSection) myCourseRequestsSection.hidden = true;
+            return;
+        }
+
+        const requestedUserParam = new URLSearchParams(window.location.search).get("user_id");
+        if (requestedUserParam && String(activeUser.user_id) !== String(requestedUserParam)) {
+            if (myCourseRequestsSection) myCourseRequestsSection.hidden = true;
+            return;
+        }
+
+        const response = await fetch(`${API_URL}/course-requests/mine`, {
+            credentials: "include",
+        });
+        if (!response.ok) {
+            throw new Error(`Failed to load course requests (status ${response.status})`);
+        }
+
+        const requests = await response.json();
+        myCourseRequestsList.replaceChildren();
+
+        if (!Array.isArray(requests) || requests.length === 0) {
+            const emptyMsg = document.createElement("p");
+            emptyMsg.className = "empty-section-message";
+            emptyMsg.textContent = "You have not submitted any course requests yet.";
+            myCourseRequestsList.appendChild(emptyMsg);
+            return;
+        }
+
+        requests.forEach((reqItem) => {
+            const card = document.createElement("div");
+            card.className = "course-request-card";
+
+            const topRow = document.createElement("div");
+            topRow.className = "course-request-top";
+
+            const title = document.createElement("h3");
+            title.textContent = reqItem.course_name;
+            if (reqItem.course_code) {
+                const codeBadge = document.createElement("span");
+                codeBadge.className = "course-request-code";
+                codeBadge.textContent = reqItem.course_code;
+                title.appendChild(codeBadge);
+            }
+
+            const statusBadge = document.createElement("span");
+            statusBadge.className = `request-status-pill request-status-${reqItem.status.toLowerCase()}`;
+            statusBadge.textContent = reqItem.status;
+
+            topRow.append(title, statusBadge);
+
+            const meta = document.createElement("div");
+            meta.className = "course-request-meta";
+
+            const deptSpan = document.createElement("span");
+            const deptLabel = document.createElement("strong");
+            deptLabel.textContent = "Department: ";
+            deptSpan.append(deptLabel, document.createTextNode(reqItem.department_name));
+
+            const dateSpan = document.createElement("span");
+            const dateLabel = document.createElement("strong");
+            dateLabel.textContent = "Submitted: ";
+            const formattedDate = reqItem.created_at
+                ? new Date(reqItem.created_at).toLocaleDateString(undefined, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                  })
+                : "N/A";
+            dateSpan.append(dateLabel, document.createTextNode(formattedDate));
+
+            meta.append(deptSpan, dateSpan);
+            card.append(topRow, meta);
+
+            if (reqItem.status === "Rejected" && reqItem.rejection_reason) {
+                const rejectionBox = document.createElement("div");
+                rejectionBox.className = "course-request-rejection";
+                const rejLabel = document.createElement("strong");
+                rejLabel.textContent = "Admin Rejection Reason: ";
+                rejectionBox.append(rejLabel, document.createTextNode(reqItem.rejection_reason));
+                card.appendChild(rejectionBox);
+            }
+
+            if (reqItem.status === "Approved" && reqItem.created_course_id) {
+                const link = document.createElement("a");
+                link.className = "course-request-link";
+                link.href = `/pages/course.html?id=${encodeURIComponent(reqItem.created_course_id)}`;
+                link.textContent = "View Course in Catalogue →";
+                card.appendChild(link);
+            }
+
+            myCourseRequestsList.appendChild(card);
+        });
+    } catch (error) {
+        console.error("Error loading course requests:", error);
+        myCourseRequestsList.replaceChildren();
+        const errorMsg = document.createElement("p");
+        errorMsg.className = "empty-section-message";
+        errorMsg.textContent = "Unable to load your course requests at this time.";
+        myCourseRequestsList.appendChild(errorMsg);
+    }
+}
+
+// Initialize profile data for the authenticated user
+async function initProfilePage() {
+    const activeUser = await getCurrentUser();
+    if (!activeUser) {
+        return;
+    }
+
+    const previousUserId = localStorage.getItem("current_user_id");
+    userId = String(activeUser.user_id);
+    if (previousUserId && previousUserId !== userId) {
+        localStorage.removeItem("savedCourses");
+    }
+    localStorage.setItem("current_user_id", userId);
+
+    loadUserProfile();
+    loadSavedCourses();
+    loadSavedProfessors();
+    loadUserReviews();
+    loadMyCourseRequests();
+}
+
+initProfilePage();
 
 // ── Tab switching (Saved Courses / Saved Professors) ─────────────────────────
 
@@ -974,6 +1070,7 @@ async function handleChangePasswordSubmit(e) {
 
         const response = await fetch(`${API_URL}/users/${userId}/password`, {
             method: "PATCH",
+            credentials: "include",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ current_password: currentPw, new_password: newPw }),
         });

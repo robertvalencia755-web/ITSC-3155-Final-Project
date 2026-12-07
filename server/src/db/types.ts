@@ -81,19 +81,22 @@ export interface PasswordResetTokensTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+export type CourseRequestStatus = 'Pending' | 'Approved' | 'Rejected';
+
 export interface CourseRequestsTable {
   request_id: Generated<number>;
-  user_id: number | null;
+  user_id: number;
   department_id: number;
-  course_code: string;
   course_name: string;
-  status: Generated<'pending' | 'approved'>;
+  course_code: string | null;
+  course_description: string;
+  reason: string | null;
+  status: ColumnType<CourseRequestStatus, CourseRequestStatus | undefined, CourseRequestStatus>;
+  reviewed_by: number | null;
+  reviewed_at: Date | null;
+  rejection_reason: string | null;
+  created_course_id: number | null;
   created_at: ColumnType<Date, string | undefined, never>;
-  reviewed_at: ColumnType<
-    Date | null,
-    Date | null | undefined,
-    Date | null
-  >;
 }
 
 export interface Database {

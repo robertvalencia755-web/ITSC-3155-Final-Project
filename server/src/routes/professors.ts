@@ -76,14 +76,22 @@ router.get('/:id', async (req, res) => {
     const courses = await db
       .selectFrom('professor_courses as pc')
       .innerJoin('courses as c', 'c.course_id', 'pc.course_id')
+      .innerJoin('departments as d', 'd.department_id', 'c.department_id')
       .leftJoin('reviews as r', (join) =>
         join
           .onRef('r.professor_id', '=', 'pc.professor_id')
           .onRef('r.course_id', '=', 'pc.course_id')
       )
-      .select(['c.course_id', 'c.course_code', 'c.course_name', ...reviewStats])
+      .select([
+        'c.course_id',
+        'c.course_code',
+        'c.course_name',
+        'c.department_id',
+        'd.department_name',
+        ...reviewStats,
+      ])
       .where('pc.professor_id', '=', professorId)
-      .groupBy('c.course_id')
+      .groupBy(['c.course_id', 'd.department_name'])
       .orderBy('c.course_code')
       .execute();
 

@@ -160,6 +160,7 @@ a {
 }
 
 .feature-card {
+    display: block;
     position: relative;
     min-height: 275px;
     padding: 25px;
@@ -168,7 +169,13 @@ a {
     border: 2px solid var(--green);
     border-radius: 10px;
     text-align: left;
-    transition: transform 0.2s ease;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.feature-card:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 4px;
 }
 
 a.feature-card:hover {
