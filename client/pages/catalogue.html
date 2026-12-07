@@ -81,6 +81,74 @@
             <div id="request-confirmation-banner" class="request-banner" role="status" hidden></div>
         </section>
 
+<!-- Course Request -->
+<section class="card-section">
+
+    <details class="course-request-section">
+
+        <summary>Can't find your course?</summary>
+
+        <p>
+            Request a new course to be added to CourseLens.
+            All requests require administrator approval.
+        </p>
+
+        <p id="request-login-message" hidden>
+            Please
+            <a href="/pages/auth/logIn_page.html?next=/pages/catalogue.html">
+                log in
+            </a>
+            to submit a course request.
+        </p>
+
+        <form id="course-request-form" hidden>
+
+            <div class="search-field">
+                <label for="request-course-code">Course Code</label>
+                <input
+                    type="text"
+                    id="request-course-code"
+                    placeholder="e.g. ITSC 4990"
+                    maxlength="30"
+                    required
+                >
+            </div>
+
+            <div class="search-field">
+                <label for="request-course-name">Course Name</label>
+                <input
+                    type="text"
+                    id="request-course-name"
+                    placeholder="e.g. Advanced Software Development"
+                    maxlength="200"
+                    required
+                >
+            </div>
+
+            <div class="search-field">
+                <label for="request-department">Department</label>
+                <select id="request-department" required>
+                    <option value="">Select a department</option>
+                </select>
+            </div>
+
+            <p class="request-note">
+                Your course will appear in the catalogue after
+                an administrator approves your request.
+            </p>
+
+            <button type="submit" class="btn" id="submit-course-request">
+                Submit Course Request
+            </button>
+
+        </form>
+
+        <p id="course-request-feedback" role="status" hidden></p>
+
+    </details>
+
+</section>
+
         <!-- Search Results -->
         <section class="card-section">
             <div class="section-heading">
@@ -193,5 +261,6 @@
 
     <script type="module" src="../assets/js/catalogue.js"></script>
     <script type="module" src="../assets/js/header.js"></script>
+    <script type="module" src="../assets/js/course-request.js"></script>
 </body>
 </html>

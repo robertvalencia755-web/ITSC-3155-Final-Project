@@ -43,6 +43,16 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on('course_requests')
     .columns(['status', 'created_at'])
     .execute();
+  
+  await sql`
+        CREATE UNIQUE INDEX course_requests_pending_unique
+        ON course_requests (
+          department_id,
+          upper(trim(course_code))
+        )
+        WHERE status = 'Pending' AND course_code IS NOT NULL
+      `.execute(db);
+
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

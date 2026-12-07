@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>CourseLens | Administration</title>
 
     <link rel="stylesheet" href="/assets/css/about.css">
@@ -17,8 +16,7 @@
     <header class="navbar" data-site-header></header>
 
     <main>
-
-        <section class="about-hero">
+        <section class="about-hero admin-hero">
             <div class="hero-content">
                 <p class="eyebrow">COURSELENS ADMINISTRATION</p>
                 <h1>Administrator Dashboard</h1>
@@ -29,66 +27,123 @@
             </div>
         </section>
 
-        <section class="about-section" id="admin-content" hidden>
+        <section class="admin-dashboard" id="admin-content" hidden>
 
             <div class="section-heading">
                 <p class="eyebrow">ADMINISTRATIVE TOOLS</p>
                 <h2 id="admin-welcome">Welcome, Administrator</h2>
-                <p>Your administrator access has been verified.</p>
+                <p>Manage user accounts and review new course requests.</p>
             </div>
 
-            <div class="purpose-grid">
+            <!-- Dashboard statistics -->
+            <div class="admin-stats">
 
-                <article class="info-card">
-                    <div class="card-icon" aria-hidden="true">✓</div>
-                    <h3>Review Moderation</h3>
-                    <p>Manage and moderate student reviews.</p>
-                    <p><strong>Coming soon</strong></p>
+                <article class="stat-card">
+                    <p>Total Users</p>
+                    <strong id="total-users">—</strong>
                 </article>
 
-                <article class="info-card">
-                    <div class="card-icon" aria-hidden="true">✓</div>
-                    <h3>User Management</h3>
-                    <p>Manage CourseLens user accounts.</p>
-                    <p><strong>Coming soon</strong></p>
+                <article class="stat-card">
+                    <p>Administrators</p>
+                    <strong id="total-admins">—</strong>
                 </article>
 
-                <article class="info-card">
-                    <div class="card-icon" aria-hidden="true">✓</div>
-                    <h3>Course Management</h3>
-                    <p>Manage courses and review student course requests below.</p>
-                    <p><a href="#course-requests-section"><strong>View Course Requests ↓</strong></a></p>
+                <article class="stat-card">
+                    <p>Pending Course Requests</p>
+                    <strong id="total-requests">—</strong>
                 </article>
 
             </div>
 
-            <!-- Course Requests Management Section -->
-            <section class="requests-section" id="course-requests-section" aria-labelledby="course-requests-heading">
-                <div class="requests-header">
+            <!-- Feedback messages -->
+            <p id="admin-feedback" class="admin-feedback"
+               role="status" hidden></p>
+
+            <!-- User management -->
+            <section class="admin-panel">
+
+                <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">CATALOGUE SUBMISSIONS</p>
-                        <h2 id="course-requests-heading">Course Requests</h2>
-                        <p>Review student-submitted course requests and approve them into the catalogue.</p>
+                        <h2>User Management</h2>
+                        <p>View, promote, and remove user accounts.</p>
                     </div>
-                    <span class="pending-counter-pill" id="pending-requests-count">0 Pending</span>
+
+                    <button type="button" class="admin-button secondary"
+                            id="refresh-users">
+                        Refresh
+                    </button>
                 </div>
 
-                <div class="requests-toolbar" role="tablist" aria-label="Filter course requests">
-                    <button type="button" class="filter-tab-btn active" data-status-filter="all">All Requests</button>
-                    <button type="button" class="filter-tab-btn" data-status-filter="pending">Pending Requests</button>
-                    <button type="button" class="filter-tab-btn" data-status-filter="approved">Approved Requests</button>
-                    <button type="button" class="filter-tab-btn" data-status-filter="rejected">Rejected Requests</button>
+                <div class="table-container" tabindex="0"
+                     role="region" aria-label="User management table">
+
+                    <table class="admin-table">
+                        <caption class="visually-hidden">
+                            CourseLens user accounts
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Username</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Role</th>
+                                <th scope="col">Verification</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="users-list">
+                            <tr>
+                                <td colspan="5">Loading users...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
                 </div>
 
-                <div id="admin-requests-feedback" class="admin-feedback" role="status" hidden></div>
-
-                <div id="course-requests-container" class="requests-table-wrap">
-                    <p class="empty-requests-state">Loading course requests...</p>
-                </div>
             </section>
 
-        </section>
+           
+           <!-- Course Requests Management Section -->
+                <section class="requests-section"
+                id="course-requests-section"
+                aria-labelledby="course-requests-heading">
+                    <div class="requests-header">
+                        <div>
+                            <p class="eyebrow">CATALOGUE SUBMISSIONS</p>
+                            <h2 id="course-requests-heading">Course
+                            Requests</h2>
+                            <p>Review student-submitted course requests and
+                            approve them into the catalogue.</p>
+                        </div>
+                        <span class="pending-counter-pill"
+                        id="pending-requests-count">0 Pending</span>
+                    </div>
+    
+                    <div class="requests-toolbar" role="tablist"
+                    aria-label="Filter course requests">
+                        <button type="button" class="filter-tab-btn active"
+                        data-status-filter="all">All Requests</button>
+                        <button type="button" class="filter-tab-btn"
+                        data-status-filter="pending">Pending
+                        Requests</button>
+                        <button type="button" class="filter-tab-btn"
+                        data-status-filter="approved">Approved
+                        Requests</button>
+                        <button type="button" class="filter-tab-btn"
+                        data-status-filter="rejected">Rejected
+                        Requests</button>
+                    </div>
 
+                    <div id="admin-requests-feedback" class="admin-feedback"
+                    role="status" hidden></div>
+
+                    <div id="course-requests-container"
+                    class="requests-table-wrap">
+                        <p class="empty-requests-state">Loading course
+                        requests...</p>
+                    </div>
+                </section>
+        </section>
     </main>
 
     <!-- Approve Course Request Modal -->

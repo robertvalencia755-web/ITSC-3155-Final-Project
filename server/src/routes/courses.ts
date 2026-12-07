@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
 import { CourseServiceError, createCourseRecord } from '../services/courseService.js';
+import { requireAdmin } from '../auth/session.js';
 
 const router = Router();
 
@@ -74,19 +75,19 @@ router.get('/', async (req, res) => {
   }
 });
 
+
 // POST /api/courses
-// Verify course information and prevent duplicate courses.
-router.post('/', async (req, res) => {
+// Submit a course for administrator approval.
+router.post('/', requireAdmin, async (req, res) => {
   const { course_code, course_name } = req.body ?? {};
   const rawDepartmentId = req.body?.department_id;
 
-const departmentId = parseId(
-  typeof rawDepartmentId === 'number'
-    ? String(rawDepartmentId)
-    : rawDepartmentId
-);
+  const departmentId = parseId(
+    typeof rawDepartmentId === 'number'
+      ? String(rawDepartmentId)
+      : rawDepartmentId
+  );
 
-  // Verify required course information.
   if (
     typeof course_code !== 'string' ||
     !course_code.trim() ||

@@ -472,3 +472,83 @@ main {
         align-items: flex-start;
     }
 }
+
+/* Course Request Form */
+
+.course-request-section [hidden] {
+    display: none !important;
+}
+
+.course-request-section summary {
+    color: #005035;
+    font-size: 23px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 8px 0;
+    min-height: 44px;
+}
+
+.course-request-section summary:focus-visible {
+    outline: 3px solid #b3a369;
+    outline-offset: 4px;
+}
+
+.course-request-section > p {
+    color: #475569;
+    line-height: 1.6;
+}
+
+#course-request-form {
+    display: grid;
+    gap: 18px;
+    max-width: 750px;
+    margin-top: 25px;
+}
+
+#course-request-form input,
+#course-request-form select {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+#course-request-form button {
+    justify-self: start;
+    min-height: 44px;
+}
+
+#course-request-form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.request-note {
+    background: #f5f7f5;
+    border-left: 4px solid #b3a369;
+    padding: 15px;
+    margin: 0;
+    color: #475569;
+    line-height: 1.5;
+    border-radius: 4px;
+}
+
+#course-request-feedback {
+    padding: 15px;
+    margin-top: 20px;
+    background: #e8f5ec;
+    border: 1px solid #a7d4b8;
+    color: #005035;
+    border-radius: 6px;
+}
+
+#course-request-feedback.error {
+    background: #fef2f2;
+    border-color: #efb5b5;
+    color: #991b1b;
+}
+
+#request-login-message a {
+    color: #005035;
+    font-weight: 700;
+    text-decoration: underline;
+}

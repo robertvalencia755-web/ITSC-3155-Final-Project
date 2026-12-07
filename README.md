@@ -237,6 +237,8 @@ erDiagram
     users ||--o{ sessions : "signed in as"
     users ||--o| uncc_verifications : "pending code"
     professor_courses ||--o{ reviews : "reviewed for"
+    users |o--o{ course_requests : submits
+    departments ||--o{ course_requests : receives
 ```
 
 | Table | Holds |
@@ -245,10 +247,11 @@ erDiagram
 | `professors` | Professors and the department they belong to |
 | `courses` | Course code and name, unique per department |
 | `professor_courses` | Which professor teaches which course |
-| `users` | Accounts (username, email, password hash, linked UNCC email and when it was verified) |
+| `users` | Accounts (username, email, password hash, administrator status, linked UNCC email and verification timestamp) |
 | `sessions` | Signed-in browsers: token hash, user, expiry |
 | `uncc_verifications` | At most one pending UNCC code per user: address, code hash, attempts, expiry |
 | `reviews` | One user's review of one course taught by one professor |
+| `course_requests` | Requested courses, submitting user, department, approval status, and timestamps |
 
 A review must point at a professor and course pair that exists in `professor_courses`.
 `overall_rating`, `difficulty` and `usefulness` are whole numbers from 1 to 5. `grade` is one of
@@ -276,22 +279,32 @@ npm run db:seed
 `down -v` deletes the database volume, so every row is gone.
 
 
-## Administrative Access (Sprint 4)
+## Administrative Access
 
-CourseLens supports role-based administrator authorization.
+CourseLens supports role-based administrator authorization and
+provides an administrative dashboard for managing users and
+approving requested courses.
 
 ### Implemented Features
 
 - Administrator status stored in the users table.
 - New users receive regular user privileges by default.
 - Server-side administrator authorization middleware.
-- Protected GET /api/admin/status endpoint.
-- Administrator-only navigation link.
-- Administrator dashboard with access verification.
+- Administrator-only navigation link and protected dashboard.
+- Registered user list with account and verification information.
+- Promotion of regular users to administrators.
+- Permanent deletion of regular user accounts.
+- Protection against administrator self-deletion and deletion
+  of other administrator accounts.
+- Authenticated course request submissions from the catalogue.
+- Administrator approval of pending course requests.
+- Automatic publication of approved courses to the catalogue.
+- Duplicate course and pending request prevention.
+- Transaction-based course approval and concurrency protection.
 
 ### Local Administrator Setup
 
-Apply the latest database migration:
+Apply the latest database migrations:
 
 ```bash
 cd server
@@ -308,24 +321,83 @@ Sign in using the local demo account and select Admin
 from the navigation bar.
 
 Only use this demo account for local development.
+Reseeding the database resets local account data and privileges.
 
-### Authorization
+### Administrative API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/admin/status` | Verify administrator access |
+| GET | `/api/admin/users` | List registered users |
+| PATCH | `/api/admin/users/:id/promote` | Promote a regular user |
+| DELETE | `/api/admin/users/:id` | Delete a regular user |
+| GET | `/api/admin/course-requests` | List pending course requests |
+| PATCH | `/api/admin/course-requests/:id/approve` | Approve and publish a course |
+
+All administrative endpoints require administrator authorization.
 
 - Unauthenticated visitors receive HTTP 401.
 - Authenticated non-administrators receive HTTP 403.
-- Authorized administrators receive HTTP 200.
+- Successful administrative operations receive HTTP 200.
+- Invalid identifiers receive HTTP 400.
+- Missing records receive HTTP 404 where applicable.
+- Duplicate or previously approved course requests receive HTTP 409.
 
-### Future Development
+Deleting a regular user account also removes associated reviews,
+sessions, password reset tokens, and pending UNCC verification data.
+Existing course requests are retained without the deleted user's
+account association.
 
-- Review moderation.
-- User management.
-- Course and professor management.
+### Course Request Workflow
+
+1. A signed-in user opens the catalogue.
+2. The user submits a course code, course name, and department.
+3. POST `/api/courses` creates a pending course request and
+   returns HTTP 201 instead of immediately publishing a course.
+4. An administrator reviews the request in the Admin dashboard.
+5. The administrator approves the request.
+6. The course is added to the catalogue and the request is
+   marked as approved within a database transaction.
+
+Pending requests do not appear in the public catalogue.
+Course submission and approval transactions coordinate through
+department-level database locking to prevent concurrent duplicates.
+
+The course_requests table is introduced by migration
+`009_course_requests.ts`.
+
+### Testing
+
+From the server directory:
+
+```bash
+npm run typecheck
+npm test
+npm run test:db
+```
+
+Final sprint verification completed with:
+
+- 60 passing unit and application tests.
+- 42 passing database integration tests.
+- 102 total passing automated tests.
+- Manual browser testing of administrator and student workflows.
+
+Administrator integration tests cover authorization, user listing,
+promotion, protected administrator accounts, account deletion,
+and session invalidation.
+
+Course request tests cover validation, duplicate prevention,
+administrator approval, catalogue publication, and concurrent
+submission and approval.
+
+### Remaining Development
+
+- Review moderation and additional professor management features.
+- Course request rejection and professor assignment workflows.
 - Production administrator provisioning.
-- Authentication and ownership checks for existing
-  private account and profile modification endpoints.
-
-The management cards are currently placeholders for
-future functionality.
+- Authentication and ownership checks for existing private
+  account and profile modification endpoints.
 
 ## Team workflow
 

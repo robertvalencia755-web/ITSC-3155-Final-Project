@@ -44,22 +44,133 @@ router.get('/status', (req, res) => {
   });
 });
 
+// GET /api/admin/users
+// Return registered users without sensitive credentials.
+router.get('/users', async (req, res, next) => {
+  try {
+    const users = await db
+      .selectFrom('users')
+      .select([
+        'user_id',
+        'username',
+        'email',
+        'is_admin',
+        'created_at',
+        'uncc_verified_at',
+      ])
+      .orderBy('user_id', 'asc')
+      .execute();
+
+    res.json(users);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/admin/users/:id/promote
+// Promote a regular user to administrator.
+router.patch('/users/:id/promote', async (req, res, next) => {
+  const userId = parseId(req.params.id);
+
+  if (!userId) {
+    res.status(400).json({ error: 'Invalid user ID' });
+    return;
+  }
+
+  try {
+    const user = await db
+      .updateTable('users')
+      .set({ is_admin: true })
+      .where('user_id', '=', userId)
+      .returning(['user_id', 'username', 'is_admin'])
+      .executeTakeFirst();
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    res.json({
+      message: 'User promoted to administrator',
+      user,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/admin/users/:id
+// Permanently delete a regular user account.
+router.delete('/users/:id', async (req, res, next) => {
+  const userId = parseId(req.params.id);
+
+  if (!userId) {
+    res.status(400).json({ error: 'Invalid user ID' });
+    return;
+  }
+
+  if (userId === req.user?.user_id) {
+    res.status(403).json({
+      error: 'You cannot delete your own account',
+    });
+    return;
+  }
+
+  try {
+    const deleted = await db
+      .deleteFrom('users')
+      .where('user_id', '=', userId)
+      .where('is_admin', '=', false)
+      .returning(['user_id', 'username'])
+      .executeTakeFirst();
+
+    if (!deleted) {
+      const user = await db
+        .selectFrom('users')
+        .select('is_admin')
+        .where('user_id', '=', userId)
+        .executeTakeFirst();
+
+      if (user?.is_admin) {
+        res.status(403).json({
+          error: 'Administrator accounts cannot be deleted',
+        });
+        return;
+      }
+
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    res.json({
+      message: 'User account deleted successfully',
+      user: deleted,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // GET /api/admin/course-requests?status=all|pending|approved|rejected
 router.get('/course-requests', async (req, res, next) => {
   const rawStatus =
-    typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : 'all';
+  typeof req.query.status === 'string' ?
+    req.query.status.trim().toLowerCase() : 'all';
 
   if (rawStatus !== 'all' && !(rawStatus in STATUS_FILTER_MAP)) {
-    res.status(400).json({ error: 'Invalid status filter. Use all, pending, approved, or rejected.' });
+    res.status(400).json({ error: 'Invalid status filter. Use all,
+    pending, approved, or rejected.' });
     return;
   }
 
   try {
     let query = db
       .selectFrom('course_requests as cr')
-      .innerJoin('departments as d', 'd.department_id', 'cr.department_id')
+      .innerJoin('departments as d', 'd.department_id',
+      'cr.department_id')
       .innerJoin('users as student', 'student.user_id', 'cr.user_id')
-      .leftJoin('users as reviewer', 'reviewer.user_id', 'cr.reviewed_by')
+      .leftJoin('users as reviewer', 'reviewer.user_id',
+      'cr.reviewed_by')
       .select([
         'cr.request_id',
         'cr.user_id',
@@ -84,14 +195,16 @@ router.get('/course-requests', async (req, res, next) => {
       .orderBy('cr.request_id', 'desc');
 
     if (rawStatus !== 'all') {
-      query = query.where('cr.status', '=', STATUS_FILTER_MAP[rawStatus]);
+      query = query.where('cr.status', '=',
+      STATUS_FILTER_MAP[rawStatus]);
     }
 
     const [requests, existingCourses] = await Promise.all([
       query.execute(),
       db
         .selectFrom('courses as c')
-        .innerJoin('departments as d', 'd.department_id', 'c.department_id')
+        .innerJoin('departments as d', 'd.department_id',
+        'c.department_id')
         .select([
           'c.course_id',
           'c.course_code',
@@ -103,16 +216,20 @@ router.get('/course-requests', async (req, res, next) => {
     ]);
 
     const enriched = requests.map((reqItem) => {
-      const reqCode = reqItem.course_code ? normalizeCourseCode(reqItem.course_code) : null;
+      const reqCode = reqItem.course_code ?
+      normalizeCourseCode(reqItem.course_code) : null;
       const reqName = reqItem.course_name.trim().toLowerCase();
 
       const duplicate_matches: DuplicateCourseMatch[] = [];
       for (const course of existingCourses) {
-        if (reqItem.created_course_id && course.course_id === reqItem.created_course_id) {
+        if (reqItem.created_course_id && course.course_id ===
+        reqItem.created_course_id) {
           continue;
         }
-        const codeMatch = reqCode !== null && normalizeCourseCode(course.course_code) === reqCode;
-        const nameMatch = course.course_name.trim().toLowerCase() === reqName;
+        const codeMatch = reqCode !== null &&
+        normalizeCourseCode(course.course_code) === reqCode;
+        const nameMatch = course.course_name.trim().toLowerCase() ===
+        reqName;
         if (codeMatch || nameMatch) {
           duplicate_matches.push({
             ...course,
@@ -139,11 +256,13 @@ router.get('/course-requests', async (req, res, next) => {
 });
 
 // POST /api/admin/course-requests/:id/approve
-// Approves a pending course request and creates the course in the catalogue atomically.
+// Approves a pending course request and creates the course in the
+catalogue atomically.
 router.post('/course-requests/:id/approve', async (req, res, next) => {
   const requestId = parseId(req.params.id);
   if (!requestId) {
-    res.status(400).json({ error: 'Request ID must be a positive integer' });
+    res.status(400).json({ error: 'Request ID must be a positive integer'
+    });
     return;
   }
 
@@ -160,11 +279,14 @@ router.post('/course-requests/:id/approve', async (req, res, next) => {
         throw new RouteHttpError(404, 'Course request not found');
       }
 
-      if (existing.status !== 'Pending' || existing.created_course_id !== null) {
-        throw new RouteHttpError(409, `This course request has already been ${existing.status.toLowerCase()}`);
+      if (existing.status !== 'Pending' || existing.created_course_id !==
+      null) {
+        throw new RouteHttpError(409, `This course request has already
+        been ${existing.status.toLowerCase()}`);
       }
 
-      const codeCheck = validateApprovalCourseCode(req.body?.course_code, existing.course_code);
+      const codeCheck = validateApprovalCourseCode(req.body?.course_code,
+      existing.course_code);
       if ('error' in codeCheck) {
         throw new RouteHttpError(400, codeCheck.error);
       }
@@ -195,7 +317,8 @@ router.post('/course-requests/:id/approve', async (req, res, next) => {
 
     res.status(200).json(result);
   } catch (error) {
-    if (error instanceof RouteHttpError || error instanceof CourseServiceError) {
+    if (error instanceof RouteHttpError || error instanceof
+    CourseServiceError) {
       res.status(error.status).json({ error: error.message });
       return;
     }
@@ -208,11 +331,13 @@ router.post('/course-requests/:id/approve', async (req, res, next) => {
 router.post('/course-requests/:id/reject', async (req, res, next) => {
   const requestId = parseId(req.params.id);
   if (!requestId) {
-    res.status(400).json({ error: 'Request ID must be a positive integer' });
+    res.status(400).json({ error: 'Request ID must be a positive integer'
+    });
     return;
   }
 
-  const reasonCheck = validateRejectionReason(req.body?.rejection_reason);
+  const reasonCheck =
+  validateRejectionReason(req.body?.rejection_reason);
   if ('error' in reasonCheck) {
     res.status(400).json({ error: reasonCheck.error });
     return;
@@ -245,7 +370,8 @@ router.post('/course-requests/:id/reject', async (req, res, next) => {
       }
 
       res.status(409).json({
-        error: `This course request has already been ${existing.status.toLowerCase()}`,
+        error: `This course request has already been
+        ${existing.status.toLowerCase()}`,
       });
       return;
     }
