@@ -1,5 +1,4 @@
 
-import { API_URL } from "./session.js";
 import {
   createIcons,
   Search,
