@@ -158,8 +158,9 @@ router.get('/course-requests', async (req, res, next) => {
     req.query.status.trim().toLowerCase() : 'all';
 
   if (rawStatus !== 'all' && !(rawStatus in STATUS_FILTER_MAP)) {
-    res.status(400).json({ error: 'Invalid status filter. Use all,
-    pending, approved, or rejected.' });
+    res.status(400).json({
+      error: 'Invalid status filter. Use all, pending, approved, or rejected.',
+    });
     return;
   }
 
@@ -256,8 +257,7 @@ router.get('/course-requests', async (req, res, next) => {
 });
 
 // POST /api/admin/course-requests/:id/approve
-// Approves a pending course request and creates the course in the
-catalogue atomically.
+// Approves a pending course request and creates the course in the catalogue atomically.
 router.post('/course-requests/:id/approve', async (req, res, next) => {
   const requestId = parseId(req.params.id);
   if (!requestId) {
@@ -281,8 +281,10 @@ router.post('/course-requests/:id/approve', async (req, res, next) => {
 
       if (existing.status !== 'Pending' || existing.created_course_id !==
       null) {
-        throw new RouteHttpError(409, `This course request has already
-        been ${existing.status.toLowerCase()}`);
+        throw new RouteHttpError(
+          409,
+          `This course request has already been ${existing.status.toLowerCase()}`
+        );
       }
 
       const codeCheck = validateApprovalCourseCode(req.body?.course_code,
@@ -370,8 +372,7 @@ router.post('/course-requests/:id/reject', async (req, res, next) => {
       }
 
       res.status(409).json({
-        error: `This course request has already been
-        ${existing.status.toLowerCase()}`,
+        error: `This course request has already been ${existing.status.toLowerCase()}`,
       });
       return;
     }
