@@ -1,5 +1,6 @@
 
 import { API_URL, clearLegacySavedStorage, getCurrentUser, savedCoursesKey } from "./session.js";
+import { showVerifiedBadge } from "./verified-badge.js";
 
 const courseId = new URLSearchParams(window.location.search).get("id");
 
@@ -9,6 +10,30 @@ const courseDepartment = document.getElementById("course-department");
 const professorList = document.getElementById("professor-list");
 const reviewsList = document.getElementById("reviews-list");
 const saveButton = document.getElementById("save-course");
+const writeReviewBtn = document.getElementById("write-review-btn");
+
+const reviewModal = document.getElementById("review-modal");
+const reviewModalClose = document.getElementById("review-modal-close");
+const reviewCancelBtn = document.getElementById("review-cancel-btn");
+const reviewForm = document.getElementById("review-form");
+const reviewProfessorSelect = document.getElementById("review-professor");
+const reviewSemesterSeason = document.getElementById("review-semester-season");
+const reviewSemesterYear = document.getElementById("review-semester-year");
+const reviewOverallPicker = document.getElementById("review-overall-picker");
+const overallRatingLabel = document.getElementById("overall-rating-label");
+const reviewDifficultyPicker = document.getElementById("review-difficulty-picker");
+const reviewUsefulnessPicker = document.getElementById("review-usefulness-picker");
+const reviewTimeCommitment = document.getElementById("review-time-commitment");
+const reviewGrade = document.getElementById("review-grade");
+const reviewTextbook = document.getElementById("review-textbook");
+const reviewText = document.getElementById("review-text");
+const reviewFormStatus = document.getElementById("review-form-status");
+const reviewSubmitBtn = document.getElementById("review-submit-btn");
+
+let loadedCourse = null;
+let selectedOverall = 0;
+let selectedDifficulty = 0;
+let selectedUsefulness = 0;
 
 // Display a message if the page was opened without a course ID.
 if (!courseId || !/^\d+$/.test(courseId)) {
@@ -26,6 +51,10 @@ function showPageError(message) {
 
     if (saveButton) {
         saveButton.disabled = true;
+    }
+
+    if (writeReviewBtn) {
+        writeReviewBtn.disabled = true;
     }
 }
 
@@ -51,6 +80,8 @@ async function loadCoursePage() {
 
         const course = await courseResponse.json();
         const reviews = await reviewsResponse.json();
+
+        loadedCourse = course;
 
         displayCourseInformation(course);
         displayProfessors(course.professors);
@@ -112,6 +143,11 @@ function displayProfessors(professors) {
     });
 }
 
+function formatStars(rating) {
+    const score = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+    return `${"★".repeat(score)}${"☆".repeat(5 - score)}`;
+}
+
 // Display student reviews.
 function displayReviews(reviews) {
     reviewsList.replaceChildren();
@@ -125,24 +161,62 @@ function displayReviews(reviews) {
         const reviewElement = document.createElement("div");
         reviewElement.className = "review";
 
+        const header = document.createElement("div");
+        header.className = "review-header";
+
         const heading = document.createElement("h3");
-        heading.textContent = review.username || "Anonymous student";
+        heading.className = "review-author";
 
-        const details = document.createElement("p");
-        const rating = review.overall_rating == null
-            ? "No rating"
-            : `${review.overall_rating}/5`;
+        const authorName = document.createElement("span");
+        authorName.textContent = review.username || "Anonymous student";
+        heading.appendChild(authorName);
+        showVerifiedBadge(authorName, Boolean(review.uncc_verified));
 
+        const starsEl = document.createElement("span");
+        starsEl.className = "review-stars";
+        starsEl.textContent =
+            review.overall_rating == null
+                ? "No rating"
+                : `${formatStars(review.overall_rating)} (${review.overall_rating}/5)`;
+
+        header.append(heading, starsEl);
+
+        const meta = document.createElement("p");
+        meta.className = "review-meta";
         const semester = review.semester || "Unknown semester";
         const professor = review.professor_name || "Unknown professor";
+        meta.textContent = `${professor} · ${semester}`;
 
-        details.textContent = `${rating} · ${semester} · ${professor}`;
+        const metrics = document.createElement("div");
+        metrics.className = "review-metrics";
+
+        if (review.difficulty != null) {
+            const diffTag = document.createElement("span");
+            diffTag.className = "review-metric-tag";
+            diffTag.textContent = `Difficulty: ${review.difficulty}/5`;
+            metrics.appendChild(diffTag);
+        }
+
+        if (review.usefulness != null) {
+            const usefulTag = document.createElement("span");
+            usefulTag.className = "review-metric-tag";
+            usefulTag.textContent = `Usefulness: ${review.usefulness}/5`;
+            metrics.appendChild(usefulTag);
+        }
+
+        if (review.time_commitment != null) {
+            const timeTag = document.createElement("span");
+            timeTag.className = "review-metric-tag";
+            timeTag.textContent = `Time: ${Number(review.time_commitment)} hrs/wk`;
+            metrics.appendChild(timeTag);
+        }
 
         const reviewText = document.createElement("p");
+        reviewText.className = "review-comment";
         reviewText.textContent =
             review.review_text || "No written comment provided.";
 
-        reviewElement.append(heading, details, reviewText);
+        reviewElement.append(header, meta, metrics, reviewText);
         reviewsList.appendChild(reviewElement);
     });
 }
@@ -227,3 +301,245 @@ async function initSaveCourseButton() {
 }
 
 initSaveCourseButton();
+
+function setReviewFormStatus(message, type = "") {
+    if (!reviewFormStatus) return;
+    reviewFormStatus.textContent = message;
+    reviewFormStatus.className = `review-form-status ${type}`.trim();
+}
+
+function updateStarPicker(rating) {
+    if (!reviewOverallPicker) return;
+    const buttons = reviewOverallPicker.querySelectorAll(".star-btn");
+    buttons.forEach((btn) => {
+        const val = Number(btn.dataset.value);
+        btn.classList.toggle("active", val <= rating);
+        btn.setAttribute("aria-checked", String(val === rating));
+    });
+    if (overallRatingLabel) {
+        overallRatingLabel.textContent = rating > 0 ? `${rating} / 5 stars` : "Select rating";
+    }
+}
+
+function updateScalePicker(container, value) {
+    if (!container) return;
+    container.querySelectorAll(".scale-btn").forEach((btn) => {
+        const val = Number(btn.dataset.value);
+        btn.classList.toggle("selected", val === value);
+        btn.setAttribute("aria-checked", String(val === value));
+    });
+}
+
+function populateProfessorSelect(professors) {
+    if (!reviewProfessorSelect) return;
+    reviewProfessorSelect.replaceChildren();
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent =
+        professors && professors.length > 0
+            ? "Select a professor..."
+            : "No professors listed for this course";
+    reviewProfessorSelect.appendChild(placeholder);
+
+    (professors || []).forEach((prof) => {
+        const option = document.createElement("option");
+        option.value = String(prof.professor_id);
+        option.textContent = prof.name;
+        reviewProfessorSelect.appendChild(option);
+    });
+
+    if (professors && professors.length === 1) {
+        reviewProfessorSelect.value = String(professors[0].professor_id);
+    }
+}
+
+function resetReviewForm() {
+    if (reviewForm) reviewForm.reset();
+    selectedOverall = 0;
+    selectedDifficulty = 0;
+    selectedUsefulness = 0;
+    updateStarPicker(0);
+    updateScalePicker(reviewDifficultyPicker, 0);
+    updateScalePicker(reviewUsefulnessPicker, 0);
+    if (reviewSemesterSeason) reviewSemesterSeason.value = "Fall";
+    if (reviewSemesterYear) reviewSemesterYear.value = String(new Date().getFullYear());
+    setReviewFormStatus("");
+    if (reviewSubmitBtn) {
+        reviewSubmitBtn.disabled = false;
+        reviewSubmitBtn.textContent = "Submit Review";
+    }
+}
+
+function openReviewModal() {
+    if (!reviewModal) return;
+    resetReviewForm();
+    populateProfessorSelect(loadedCourse?.professors || []);
+    if (!loadedCourse?.professors || loadedCourse.professors.length === 0) {
+        setReviewFormStatus(
+            "A review requires a course instructor, and none are listed for this course yet.",
+            "error"
+        );
+        if (reviewSubmitBtn) reviewSubmitBtn.disabled = true;
+    }
+    reviewModal.classList.add("open");
+}
+
+function closeReviewModal() {
+    if (!reviewModal) return;
+    reviewModal.classList.remove("open");
+    setReviewFormStatus("");
+}
+
+function initReviewModal() {
+    if (!writeReviewBtn || !reviewModal || !reviewForm) return;
+
+    writeReviewBtn.addEventListener("click", async () => {
+        const user = await getCurrentUser();
+        if (!user || !user.user_id) {
+            const next = encodeURIComponent(window.location.pathname + window.location.search);
+            window.location.assign(`/pages/auth/logIn_page.html?next=${next}`);
+            return;
+        }
+        openReviewModal();
+    });
+
+    reviewModalClose?.addEventListener("click", closeReviewModal);
+    reviewCancelBtn?.addEventListener("click", closeReviewModal);
+    reviewModal.addEventListener("click", (e) => {
+        if (e.target === reviewModal) closeReviewModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && reviewModal.classList.contains("open")) {
+            closeReviewModal();
+        }
+    });
+
+    reviewOverallPicker?.querySelectorAll(".star-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            selectedOverall = Number(btn.dataset.value);
+            updateStarPicker(selectedOverall);
+        });
+        btn.addEventListener("mouseenter", () => {
+            const hoverVal = Number(btn.dataset.value);
+            reviewOverallPicker.querySelectorAll(".star-btn").forEach((b) => {
+                b.classList.toggle("hover", Number(b.dataset.value) <= hoverVal);
+            });
+        });
+    });
+
+    reviewOverallPicker?.addEventListener("mouseleave", () => {
+        reviewOverallPicker.querySelectorAll(".star-btn").forEach((b) => {
+            b.classList.remove("hover");
+        });
+    });
+
+    reviewDifficultyPicker?.querySelectorAll(".scale-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            selectedDifficulty = Number(btn.dataset.value);
+            updateScalePicker(reviewDifficultyPicker, selectedDifficulty);
+        });
+    });
+
+    reviewUsefulnessPicker?.querySelectorAll(".scale-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            selectedUsefulness = Number(btn.dataset.value);
+            updateScalePicker(reviewUsefulnessPicker, selectedUsefulness);
+        });
+    });
+
+    reviewForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        setReviewFormStatus("");
+
+        const professorId = Number(reviewProfessorSelect?.value);
+        if (!Number.isInteger(professorId) || professorId <= 0) {
+            setReviewFormStatus("Please select a professor.", "error");
+            return;
+        }
+
+        const season = reviewSemesterSeason?.value || "";
+        const year = reviewSemesterYear?.value.trim() || "";
+        const semester = `${season} ${year}`;
+        if (!/^(Spring|Fall|Summer) [1-9][0-9]{3}$/.test(semester)) {
+            setReviewFormStatus("Please enter a valid 4-digit semester year.", "error");
+            return;
+        }
+
+        if (selectedOverall < 1 || selectedOverall > 5) {
+            setReviewFormStatus("Please select an overall star rating (1–5).", "error");
+            return;
+        }
+
+        if (selectedDifficulty < 1 || selectedDifficulty > 5) {
+            setReviewFormStatus("Please select a difficulty score (1–5).", "error");
+            return;
+        }
+
+        if (selectedUsefulness < 1 || selectedUsefulness > 5) {
+            setReviewFormStatus("Please select a usefulness score (1–5).", "error");
+            return;
+        }
+
+        const rawTime = reviewTimeCommitment?.value.trim() ?? "";
+        let timeCommitment = null;
+        if (rawTime !== "") {
+            const parsedTime = Number(rawTime);
+            if (!Number.isFinite(parsedTime) || parsedTime < 0) {
+                setReviewFormStatus(
+                    "Weekly time commitment must be a valid non-negative number.",
+                    "error"
+                );
+                return;
+            }
+            timeCommitment = parsedTime;
+        }
+
+        const trimmedText = reviewText?.value.trim() ?? "";
+        const payload = {
+            course_id: Number(courseId),
+            professor_id: professorId,
+            overall_rating: selectedOverall,
+            difficulty: selectedDifficulty,
+            usefulness: selectedUsefulness,
+            time_commitment: timeCommitment,
+            semester,
+            textbook_used: Boolean(reviewTextbook?.checked),
+            grade: reviewGrade?.value || null,
+            review_text: trimmedText.length > 0 ? trimmedText : null,
+        };
+
+        try {
+            if (reviewSubmitBtn) {
+                reviewSubmitBtn.disabled = true;
+                reviewSubmitBtn.textContent = "Submitting...";
+            }
+
+            const response = await fetch(`${API_URL}/reviews`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.error || "Failed to submit review.");
+            }
+
+            closeReviewModal();
+            await loadCoursePage();
+            window.dispatchEvent(new CustomEvent("course-review-submitted"));
+        } catch (error) {
+            console.error("Failed to submit review:", error);
+            setReviewFormStatus(error.message || "Failed to submit review.", "error");
+            if (reviewSubmitBtn) {
+                reviewSubmitBtn.disabled = false;
+                reviewSubmitBtn.textContent = "Submit Review";
+            }
+        }
+    });
+}
+
+initReviewModal();

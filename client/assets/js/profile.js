@@ -8,6 +8,7 @@ import {
 } from "./session.js";
 
 import DEFAULT_AVATAR from "../images/DefaultProfile.jpeg";
+import { showVerifiedBadge } from "./verified-badge.js";
 
 let userId = null;
 
@@ -16,6 +17,10 @@ const avatarContainer = document.querySelector("#avatar-container");
 const profileUsername = document.querySelector("#profile-username");
 const profileEmail = document.querySelector("#profile-email");
 const profileCreated = document.querySelector("#profile-created");
+const unccStatusBadge = document.querySelector("#uncc-status-badge");
+const unccLinkedText = document.querySelector("#uncc-linked-text");
+const unccUnlinkBtn = document.querySelector("#uncc-unlink-btn");
+const unccLinkBtn = document.querySelector("#uncc-link-btn");
 
 const changeUsernameBtn = document.querySelector("#change-username-btn");
 const changeEmailBtn = document.querySelector("#change-email-btn");
@@ -81,7 +86,10 @@ async function loadUserProfile() {
 
         if (profileUsername && user.username) {
             profileUsername.textContent = user.username;
+            showVerifiedBadge(profileUsername, Boolean(user.uncc_verified));
         }
+
+        updateUnccCard(Boolean(user.uncc_verified), user.uncc_email);
 
         if (profileEmail && user.email) {
             profileEmail.textContent = user.email;
@@ -739,7 +747,14 @@ async function loadUserReviews() {
 
             const meta = document.createElement("div");
             meta.className = "review-meta";
-            meta.innerHTML = `<strong>Professor:</strong> ${review.professor_name || "N/A"} &bull; <strong>Semester:</strong> ${review.semester || "N/A"}`;
+            const parts = [
+                `Professor: ${review.professor_name || "N/A"}`,
+                `Semester: ${review.semester || "N/A"}`,
+                review.difficulty != null ? `Difficulty: ${review.difficulty}/5` : null,
+                review.usefulness != null ? `Usefulness: ${review.usefulness}/5` : null,
+                review.time_commitment != null ? `Time: ${Number(review.time_commitment)} hrs/wk` : null,
+            ].filter(Boolean);
+            meta.textContent = parts.join(" • ");
 
             const body = document.createElement("p");
             body.className = "review-body";
@@ -1133,3 +1148,170 @@ document.addEventListener("keydown", (e) => {
 if (changePasswordForm) {
     changePasswordForm.addEventListener("submit", handleChangePasswordSubmit);
 }
+
+// ── UNCC Verification ────────────────────────────────────────────────────────
+
+function updateUnccCard(verified, unccEmail) {
+    if (unccStatusBadge) {
+        unccStatusBadge.textContent = verified ? "Linked" : "Unverified";
+    }
+    if (unccLinkedText) {
+        unccLinkedText.replaceChildren();
+        const strong = document.createElement("strong");
+        strong.textContent = "Linked Account: ";
+        unccLinkedText.append(strong, verified && unccEmail ? unccEmail : "Not linked");
+    }
+    if (unccUnlinkBtn) {
+        unccUnlinkBtn.hidden = !verified;
+    }
+    if (unccLinkBtn) {
+        unccLinkBtn.hidden = verified;
+    }
+}
+
+const unccModal = document.querySelector("#uncc-modal");
+const unccModalCloseBtn = document.querySelector("#uncc-modal-close-btn");
+const unccModalCancelBtn = document.querySelector("#uncc-modal-cancel-btn");
+const unccStartForm = document.querySelector("#uncc-start-form");
+const unccEmailInput = document.querySelector("#uncc-email-input");
+const unccStartStatus = document.querySelector("#uncc-start-status");
+const unccSendCodeBtn = document.querySelector("#uncc-send-code-btn");
+const unccConfirmForm = document.querySelector("#uncc-confirm-form");
+const unccPendingEmail = document.querySelector("#uncc-pending-email");
+const unccCodeInput = document.querySelector("#uncc-code-input");
+const unccConfirmStatus = document.querySelector("#uncc-confirm-status");
+const unccBackBtn = document.querySelector("#uncc-back-btn");
+const unccVerifyBtn = document.querySelector("#uncc-verify-btn");
+
+function openUnccModal() {
+    if (!unccModal) return;
+    if (unccStartForm) unccStartForm.style.display = "";
+    if (unccConfirmForm) unccConfirmForm.style.display = "none";
+    if (unccEmailInput) unccEmailInput.value = "";
+    if (unccCodeInput) unccCodeInput.value = "";
+    if (unccStartStatus) {
+        unccStartStatus.textContent = "";
+        unccStartStatus.className = "upload-status";
+    }
+    if (unccConfirmStatus) {
+        unccConfirmStatus.textContent = "";
+        unccConfirmStatus.className = "upload-status";
+    }
+    unccModal.classList.add("open");
+}
+
+function closeUnccModal() {
+    if (!unccModal) return;
+    unccModal.classList.remove("open");
+}
+
+unccLinkBtn?.addEventListener("click", openUnccModal);
+unccModalCloseBtn?.addEventListener("click", closeUnccModal);
+unccModalCancelBtn?.addEventListener("click", closeUnccModal);
+unccModal?.addEventListener("click", (e) => {
+    if (e.target === unccModal) closeUnccModal();
+});
+unccBackBtn?.addEventListener("click", () => {
+    if (unccStartForm) unccStartForm.style.display = "";
+    if (unccConfirmForm) unccConfirmForm.style.display = "none";
+});
+
+unccStartForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = unccEmailInput?.value.trim() ?? "";
+    if (unccStartStatus) {
+        unccStartStatus.textContent = "";
+        unccStartStatus.className = "upload-status";
+    }
+
+    try {
+        if (unccSendCodeBtn) {
+            unccSendCodeBtn.disabled = true;
+            unccSendCodeBtn.textContent = "Sending...";
+        }
+        const response = await fetch(`${API_URL}/auth/uncc/start`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || "Failed to send verification code.");
+        }
+
+        if (unccPendingEmail) unccPendingEmail.textContent = data.sent_to || email;
+        if (unccStartForm) unccStartForm.style.display = "none";
+        if (unccConfirmForm) unccConfirmForm.style.display = "";
+        if (data.dev_code && unccConfirmStatus) {
+            unccConfirmStatus.textContent = `Dev mode code: ${data.dev_code}`;
+            unccConfirmStatus.className = "upload-status success";
+        }
+    } catch (error) {
+        if (unccStartStatus) {
+            unccStartStatus.textContent = error.message;
+            unccStartStatus.className = "upload-status error";
+        }
+    } finally {
+        if (unccSendCodeBtn) {
+            unccSendCodeBtn.disabled = false;
+            unccSendCodeBtn.textContent = "Send Code";
+        }
+    }
+});
+
+unccConfirmForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = unccCodeInput?.value.trim() ?? "";
+    if (unccConfirmStatus) {
+        unccConfirmStatus.textContent = "";
+        unccConfirmStatus.className = "upload-status";
+    }
+
+    try {
+        if (unccVerifyBtn) {
+            unccVerifyBtn.disabled = true;
+            unccVerifyBtn.textContent = "Verifying...";
+        }
+        const response = await fetch(`${API_URL}/auth/uncc/confirm`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || "Invalid verification code.");
+        }
+
+        updateUnccCard(true, data.uncc_email);
+        if (profileUsername) showVerifiedBadge(profileUsername, true);
+        closeUnccModal();
+    } catch (error) {
+        if (unccConfirmStatus) {
+            unccConfirmStatus.textContent = error.message;
+            unccConfirmStatus.className = "upload-status error";
+        }
+    } finally {
+        if (unccVerifyBtn) {
+            unccVerifyBtn.disabled = false;
+            unccVerifyBtn.textContent = "Verify Code";
+        }
+    }
+});
+
+unccUnlinkBtn?.addEventListener("click", async () => {
+    try {
+        const response = await fetch(`${API_URL}/auth/uncc`, {
+            method: "DELETE",
+            credentials: "include",
+        });
+        if (!response.ok) {
+            throw new Error("Failed to unlink UNCC account.");
+        }
+        updateUnccCard(false, null);
+        if (profileUsername) showVerifiedBadge(profileUsername, false);
+    } catch (error) {
+        console.error("Failed to unlink UNCC account:", error);
+    }
+});

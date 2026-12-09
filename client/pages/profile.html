@@ -63,12 +63,12 @@
             <!-- UNCC Verification Box -->
             <div class="uncc-card-box">
                 <div class="uncc-card-info">
-                    <h3>UNCC Verification <span class="uncc-badge">Linked</span></h3>
-                    <p><strong>Linked Account:</strong> template@charlotte.edu</p>
+                    <h3>UNCC Verification <span class="uncc-badge" id="uncc-status-badge">Unverified</span></h3>
+                    <p id="uncc-linked-text"><strong>Linked Account:</strong> Not linked</p>
                 </div>
                 <div class="uncc-buttons">
-                    <button type="button" class="btn btn-secondary btn-sm">Unlink</button>
-                    <button type="button" class="btn btn-sm">Link Account</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="uncc-unlink-btn" hidden>Unlink</button>
+                    <button type="button" class="btn btn-sm" id="uncc-link-btn">Link Account</button>
                 </div>
             </div>
 
@@ -242,6 +242,48 @@
                 <div class="modal-actions">
                     <button type="button" class="btn btn-secondary" id="delete-modal-cancel-btn">Cancel</button>
                     <button type="submit" class="btn btn-danger" id="confirm-delete-btn">Confirm Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- UNCC Verification Modal -->
+    <div class="modal-backdrop" id="uncc-modal" role="dialog" aria-modal="true" aria-labelledby="uncc-modal-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="uncc-modal-title">Link UNCC Account</h3>
+                <button type="button" class="modal-close-btn" id="uncc-modal-close-btn" aria-label="Close modal">&times;</button>
+            </div>
+
+            <form id="uncc-start-form">
+                <div class="form-group">
+                    <label for="uncc-email-input">UNC Charlotte Email (@charlotte.edu or @uncc.edu)</label>
+                    <input type="email" id="uncc-email-input" class="modal-input" placeholder="norman@charlotte.edu" required>
+                </div>
+
+                <div class="upload-status" id="uncc-start-status"></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="uncc-modal-cancel-btn">Cancel</button>
+                    <button type="submit" class="btn" id="uncc-send-code-btn">Send Code</button>
+                </div>
+            </form>
+
+            <form id="uncc-confirm-form" style="display: none;">
+                <p style="text-align: left; color: #555; font-size: 14px; margin-top: 0; margin-bottom: 12px;">
+                    Enter the 6-digit verification code sent to <strong id="uncc-pending-email"></strong>.
+                </p>
+
+                <div class="form-group">
+                    <label for="uncc-code-input">Verification Code</label>
+                    <input type="text" id="uncc-code-input" class="modal-input" placeholder="123456" maxlength="6" inputmode="numeric" required>
+                </div>
+
+                <div class="upload-status" id="uncc-confirm-status"></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="uncc-back-btn">Back</button>
+                    <button type="submit" class="btn" id="uncc-verify-btn">Verify Code</button>
                 </div>
             </form>
         </div>
