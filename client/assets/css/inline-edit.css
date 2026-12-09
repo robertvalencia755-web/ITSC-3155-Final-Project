@@ -105,11 +105,36 @@
     width: 100%;
 }
 
-/* Admin review delete controls */
+/* Review action controls */
 .review-header-actions {
     display: inline-flex;
     align-items: center;
     gap: 10px;
+}
+
+.review-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    color: #005035;
+    border: 1px solid #b7d6c8;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.review-edit-btn:hover:not(:disabled) {
+    background-color: #e3eee9;
+    border-color: #005035;
+}
+
+.review-edit-btn svg {
+    width: 13px;
+    height: 13px;
 }
 
 .review-delete-btn {
@@ -168,6 +193,12 @@
     font-family: inherit;
     font-size: 12px;
     cursor: pointer;
+}
+
+.review-delete-btn[hidden],
+.review-delete-confirm[hidden],
+.review-edit-btn[hidden] {
+    display: none;
 }
 
 .review-delete-error {

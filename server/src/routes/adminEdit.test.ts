@@ -51,6 +51,22 @@ const { mockDb, state } = vi.hoisted(() => {
     deletedReview: { review_id: 99, course_id: 10, professor_id: 5 } as
       | { review_id: number; course_id: number; professor_id: number }
       | undefined,
+    review: {
+      review_id: 99,
+      user_id: 7,
+      course_id: 10,
+      professor_id: 5,
+      overall_rating: 4,
+      difficulty: 3,
+      usefulness: 5,
+      grade: 'A',
+      semester: 'Fall 2025',
+      textbook_used: false,
+      workload: null,
+      skills: null,
+      time_commitment: 5,
+      review_text: 'Great course',
+    } as Record<string, unknown> | undefined,
     courseSelectCount: 0,
     updatedCourses: [] as Array<Record<string, unknown>>,
     updatedProfessors: [] as Array<Record<string, unknown>>,
@@ -80,6 +96,9 @@ const { mockDb, state } = vi.hoisted(() => {
         if (table === 'departments') {
           return state.department;
         }
+        if (table === 'reviews') {
+          return state.review;
+        }
         return undefined;
       },
       executeTakeFirstOrThrow: async () => {
@@ -103,6 +122,7 @@ const { mockDb, state } = vi.hoisted(() => {
         return chain;
       },
       where: () => chain,
+      returningAll: () => chain,
       execute: async () => {
         if (table === 'courses' && state.course) {
           state.updatedCourses.push(setObj);
@@ -113,6 +133,13 @@ const { mockDb, state } = vi.hoisted(() => {
           state.professor = { ...state.professor, ...setObj } as typeof state.professor;
         }
         return [];
+      },
+      executeTakeFirstOrThrow: async () => {
+        if (table === 'reviews' && state.review) {
+          state.review = { ...state.review, ...setObj };
+          return state.review;
+        }
+        throw new Error(`Unexpected executeTakeFirstOrThrow on ${table}`);
       },
     };
     return chain;
@@ -140,6 +167,8 @@ const { mockDb, state } = vi.hoisted(() => {
         return chain;
       },
       returning: () => chain,
+      onConflict: () => chain,
+      execute: async () => [],
       executeTakeFirstOrThrow: async () => {
         if (table === 'professors') {
           return { professor_id: 21, ...valuesObj };
@@ -158,6 +187,9 @@ const { mockDb, state } = vi.hoisted(() => {
     insertInto: (table: string) => makeInsertChain(table),
     updateTable: (table: string) => makeUpdateChain(table),
     deleteFrom: (table: string) => makeDeleteChain(table),
+    transaction: () => ({
+      execute: async <T>(cb: (trx: unknown) => Promise<T>) => cb(mockDb),
+    }),
   };
 
   return { mockDb, state };
@@ -217,6 +249,22 @@ describe('Admin inline edit & review deletion routes', () => {
     };
     state.department = { department_id: 1, department_name: 'Computer Science' };
     state.deletedReview = { review_id: 99, course_id: 10, professor_id: 5 };
+    state.review = {
+      review_id: 99,
+      user_id: 7,
+      course_id: 10,
+      professor_id: 5,
+      overall_rating: 4,
+      difficulty: 3,
+      usefulness: 5,
+      grade: 'A',
+      semester: 'Fall 2025',
+      textbook_used: false,
+      workload: null,
+      skills: null,
+      time_commitment: 5,
+      review_text: 'Great course',
+    };
     state.courseSelectCount = 0;
     state.updatedCourses = [];
     state.updatedProfessors = [];
@@ -322,14 +370,58 @@ describe('Admin inline edit & review deletion routes', () => {
     });
   });
 
+  describe('PATCH /api/reviews/:id', () => {
+    it('rejects unauthenticated and non-owner users', async () => {
+      const unauth = await request(app).patch('/api/reviews/99').send({ overall_rating: 5 });
+      expect(unauth.status).toBe(401);
+
+      state.currentUser = { ...regularUser, user_id: 999 };
+      const otherUser = await request(app).patch('/api/reviews/99').send({ overall_rating: 5 });
+      expect(otherUser.status).toBe(403);
+
+      state.currentUser = adminUser;
+      const nonOwnerAdmin = await request(app).patch('/api/reviews/99').send({ overall_rating: 5 });
+      expect(nonOwnerAdmin.status).toBe(403);
+    });
+
+    it('validates review ID, fields, and returns 404 when review does not exist', async () => {
+      state.currentUser = regularUser;
+
+      expect((await request(app).patch('/api/reviews/not-a-number').send({ overall_rating: 5 })).status).toBe(400);
+      expect((await request(app).patch('/api/reviews/99').send({})).status).toBe(400);
+      expect((await request(app).patch('/api/reviews/99').send({ overall_rating: 6 })).status).toBe(400);
+      expect((await request(app).patch('/api/reviews/99').send({ review_text: '   ' })).status).toBe(400);
+
+      state.review = undefined;
+      expect((await request(app).patch('/api/reviews/9999').send({ overall_rating: 5 })).status).toBe(404);
+    });
+
+    it('updates the review and returns 200 for the review author', async () => {
+      state.currentUser = regularUser;
+
+      const res = await request(app).patch('/api/reviews/99').send({
+        overall_rating: 5,
+        semester: 'spring 2026',
+        review_text: 'Updated review text',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        review_id: 99,
+        overall_rating: 5,
+        semester: 'Spring 2026',
+        review_text: 'Updated review text',
+      });
+    });
+  });
+
   describe('DELETE /api/reviews/:id', () => {
-    it('rejects unauthenticated and non-admin users', async () => {
+    it('rejects unauthenticated and non-owner non-admin users', async () => {
       const unauth = await request(app).delete('/api/reviews/99');
       expect(unauth.status).toBe(401);
 
-      state.currentUser = regularUser;
-      const nonAdmin = await request(app).delete('/api/reviews/99');
-      expect(nonAdmin.status).toBe(403);
+      state.currentUser = { ...regularUser, user_id: 999 };
+      const otherUser = await request(app).delete('/api/reviews/99');
+      expect(otherUser.status).toBe(403);
     });
 
     it('validates review ID and returns 404 when review does not exist', async () => {
@@ -337,12 +429,24 @@ describe('Admin inline edit & review deletion routes', () => {
 
       expect((await request(app).delete('/api/reviews/not-a-number')).status).toBe(400);
 
+      state.review = undefined;
       state.deletedReview = undefined;
       expect((await request(app).delete('/api/reviews/9999')).status).toBe(404);
     });
 
     it('deletes the review and returns 200 for admins', async () => {
       state.currentUser = adminUser;
+
+      const res = await request(app).delete('/api/reviews/99');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        message: 'Review deleted successfully',
+        review: { review_id: 99, course_id: 10, professor_id: 5 },
+      });
+    });
+
+    it('deletes the review and returns 200 for the review author', async () => {
+      state.currentUser = regularUser;
 
       const res = await request(app).delete('/api/reviews/99');
       expect(res.status).toBe(200);

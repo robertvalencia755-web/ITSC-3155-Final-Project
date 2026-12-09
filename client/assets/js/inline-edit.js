@@ -156,7 +156,32 @@ export function attachInlineEdit({
 }
 
 /**
- * Creates an admin-only delete button with an inline two-step confirmation
+ * Creates an edit button for a review author to open the review editor.
+ */
+export function createEditReviewButton({ onClick }) {
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "review-edit-btn";
+    editBtn.setAttribute("aria-label", "Edit review");
+    editBtn.title = "Edit review";
+
+    const pencilIcon = createElement(Pencil);
+    pencilIcon.setAttribute("aria-hidden", "true");
+    const btnLabel = document.createElement("span");
+    btnLabel.textContent = "Edit";
+    editBtn.append(pencilIcon, btnLabel);
+
+    editBtn.addEventListener("click", () => {
+        if (typeof onClick === "function") {
+            onClick();
+        }
+    });
+
+    return editBtn;
+}
+
+/**
+ * Creates a delete button with an inline two-step confirmation
  * for removing a review directly from the course page.
  */
 export function createAdminDeleteReviewControl({ onDelete, onError }) {

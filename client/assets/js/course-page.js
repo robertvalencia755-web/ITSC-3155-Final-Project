@@ -1,7 +1,7 @@
 
 import { API_URL, clearLegacySavedStorage, getCurrentUser, savedCoursesKey } from "./session.js";
 import { showVerifiedBadge } from "./verified-badge.js";
-import { attachInlineEdit, createAdminDeleteReviewControl } from "./inline-edit.js";
+import { attachInlineEdit, createAdminDeleteReviewControl, createEditReviewButton } from "./inline-edit.js";
 
 const courseId = new URLSearchParams(window.location.search).get("id");
 
@@ -14,6 +14,7 @@ const saveButton = document.getElementById("save-course");
 const writeReviewBtn = document.getElementById("write-review-btn");
 
 const reviewModal = document.getElementById("review-modal");
+const reviewModalTitle = document.getElementById("review-modal-title");
 const reviewModalClose = document.getElementById("review-modal-close");
 const reviewCancelBtn = document.getElementById("review-cancel-btn");
 const reviewForm = document.getElementById("review-form");
@@ -47,6 +48,7 @@ let allProfessors = [];
 let selectedOverall = 0;
 let selectedDifficulty = 0;
 let selectedUsefulness = 0;
+let editingReviewId = null;
 
 // Display a message if the page was opened without a course ID.
 if (!courseId || !/^\d+$/.test(courseId)) {
@@ -267,36 +269,56 @@ function displayReviews(reviews) {
                 ? "No rating"
                 : `${formatStars(review.overall_rating)} (${review.overall_rating}/5)`;
 
+        const isOwner = Boolean(
+            currentUser?.user_id != null &&
+            review.user_id != null &&
+            Number(currentUser.user_id) === Number(review.user_id)
+        );
+        const canEdit = Boolean(isOwner && review.review_id != null);
+        const canDelete = Boolean((currentUser?.is_admin || isOwner) && review.review_id != null);
+
         let deleteErrorEl = null;
-        if (currentUser?.is_admin && review.review_id != null) {
+        if (canEdit || canDelete) {
             const headerActions = document.createElement("div");
             headerActions.className = "review-header-actions";
-            deleteErrorEl = document.createElement("p");
-            deleteErrorEl.className = "review-delete-error";
-            deleteErrorEl.setAttribute("role", "alert");
-            deleteErrorEl.hidden = true;
+            headerActions.appendChild(starsEl);
 
-            const deleteControl = createAdminDeleteReviewControl({
-                onDelete: async () => {
-                    deleteErrorEl.hidden = true;
-                    const response = await fetch(`${API_URL}/reviews/${review.review_id}`, {
-                        method: "DELETE",
-                        credentials: "include",
-                    });
-                    const data = await response.json().catch(() => ({}));
-                    if (!response.ok) {
-                        throw new Error(data.error || "Failed to delete review.");
-                    }
-                    await loadCoursePage();
-                    window.dispatchEvent(new CustomEvent("course-review-submitted"));
-                },
-                onError: (message) => {
-                    deleteErrorEl.textContent = message;
-                    deleteErrorEl.hidden = false;
-                },
-            });
+            if (canEdit) {
+                const editBtn = createEditReviewButton({
+                    onClick: () => openReviewModal(review),
+                });
+                headerActions.appendChild(editBtn);
+            }
 
-            headerActions.append(starsEl, deleteControl);
+            if (canDelete) {
+                deleteErrorEl = document.createElement("p");
+                deleteErrorEl.className = "review-delete-error";
+                deleteErrorEl.setAttribute("role", "alert");
+                deleteErrorEl.hidden = true;
+
+                const deleteControl = createAdminDeleteReviewControl({
+                    onDelete: async () => {
+                        deleteErrorEl.hidden = true;
+                        const response = await fetch(`${API_URL}/reviews/${review.review_id}`, {
+                            method: "DELETE",
+                            credentials: "include",
+                        });
+                        const data = await response.json().catch(() => ({}));
+                        if (!response.ok) {
+                            throw new Error(data.error || "Failed to delete review.");
+                        }
+                        await loadCoursePage();
+                        window.dispatchEvent(new CustomEvent("course-review-submitted"));
+                    },
+                    onError: (message) => {
+                        deleteErrorEl.textContent = message;
+                        deleteErrorEl.hidden = false;
+                    },
+                });
+
+                headerActions.appendChild(deleteControl);
+            }
+
             header.append(heading, headerActions);
         } else {
             header.append(heading, starsEl);
@@ -510,6 +532,7 @@ function toggleInlineProfessorRequest(show) {
 
 function resetReviewForm() {
     if (reviewForm) reviewForm.reset();
+    editingReviewId = null;
     selectedOverall = 0;
     selectedDifficulty = 0;
     selectedUsefulness = 0;
@@ -521,13 +544,16 @@ function resetReviewForm() {
     setReviewFormStatus("");
     setInlineProfStatus("");
     toggleInlineProfessorRequest(false);
+    if (reviewModalTitle) {
+        reviewModalTitle.textContent = "Write a Review";
+    }
     if (reviewSubmitBtn) {
         reviewSubmitBtn.disabled = false;
         reviewSubmitBtn.textContent = "Submit Review";
     }
 }
 
-function openReviewModal() {
+function openReviewModal(reviewToEdit = null) {
     if (!reviewModal) return;
     resetReviewForm();
     const profOptions = allProfessors.length > 0 ? allProfessors : (loadedCourse?.professors || []);
@@ -539,6 +565,51 @@ function openReviewModal() {
         );
         if (reviewSubmitBtn) reviewSubmitBtn.disabled = true;
     }
+
+    if (reviewToEdit && reviewToEdit.review_id != null) {
+        editingReviewId = reviewToEdit.review_id;
+        if (reviewModalTitle) {
+            reviewModalTitle.textContent = "Edit Review";
+        }
+        if (reviewSubmitBtn) {
+            reviewSubmitBtn.textContent = "Save Changes";
+        }
+        if (reviewProfessorSelect && reviewToEdit.professor_id != null) {
+            reviewProfessorSelect.value = String(reviewToEdit.professor_id);
+        }
+        if (typeof reviewToEdit.semester === "string") {
+            const [season, year] = reviewToEdit.semester.trim().split(/\s+/);
+            if (reviewSemesterSeason && season) {
+                const normalizedSeason = season.charAt(0).toUpperCase() + season.slice(1).toLowerCase();
+                if (["Fall", "Spring", "Summer"].includes(normalizedSeason)) {
+                    reviewSemesterSeason.value = normalizedSeason;
+                }
+            }
+            if (reviewSemesterYear && year) {
+                reviewSemesterYear.value = year;
+            }
+        }
+        selectedOverall = Number(reviewToEdit.overall_rating) || 0;
+        selectedDifficulty = Number(reviewToEdit.difficulty) || 0;
+        selectedUsefulness = Number(reviewToEdit.usefulness) || 0;
+        updateStarPicker(selectedOverall);
+        updateScalePicker(reviewDifficultyPicker, selectedDifficulty);
+        updateScalePicker(reviewUsefulnessPicker, selectedUsefulness);
+        if (reviewTimeCommitment) {
+            reviewTimeCommitment.value =
+                reviewToEdit.time_commitment != null ? String(reviewToEdit.time_commitment) : "";
+        }
+        if (reviewGrade) {
+            reviewGrade.value = reviewToEdit.grade || "";
+        }
+        if (reviewTextbook) {
+            reviewTextbook.checked = Boolean(reviewToEdit.textbook_used);
+        }
+        if (reviewText) {
+            reviewText.value = reviewToEdit.review_text || "";
+        }
+    }
+
     reviewModal.classList.add("open");
 }
 
@@ -726,14 +797,16 @@ function initReviewModal() {
             review_text: trimmedText.length > 0 ? trimmedText : null,
         };
 
+        const isEditing = editingReviewId != null;
         try {
             if (reviewSubmitBtn) {
                 reviewSubmitBtn.disabled = true;
-                reviewSubmitBtn.textContent = "Submitting...";
+                reviewSubmitBtn.textContent = isEditing ? "Saving..." : "Submitting...";
             }
 
-            const response = await fetch(`${API_URL}/reviews`, {
-                method: "POST",
+            const endpoint = isEditing ? `${API_URL}/reviews/${editingReviewId}` : `${API_URL}/reviews`;
+            const response = await fetch(endpoint, {
+                method: isEditing ? "PATCH" : "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
@@ -741,18 +814,18 @@ function initReviewModal() {
 
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                throw new Error(data.error || "Failed to submit review.");
+                throw new Error(data.error || (isEditing ? "Failed to update review." : "Failed to submit review."));
             }
 
             closeReviewModal();
             await loadCoursePage();
             window.dispatchEvent(new CustomEvent("course-review-submitted"));
         } catch (error) {
-            console.error("Failed to submit review:", error);
-            setReviewFormStatus(error.message || "Failed to submit review.", "error");
+            console.error(isEditing ? "Failed to update review:" : "Failed to submit review:", error);
+            setReviewFormStatus(error.message || (isEditing ? "Failed to update review." : "Failed to submit review."), "error");
             if (reviewSubmitBtn) {
                 reviewSubmitBtn.disabled = false;
-                reviewSubmitBtn.textContent = "Submit Review";
+                reviewSubmitBtn.textContent = isEditing ? "Save Changes" : "Submit Review";
             }
         }
     });
