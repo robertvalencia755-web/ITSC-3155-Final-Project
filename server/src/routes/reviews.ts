@@ -87,7 +87,11 @@ router.post('/', requireAuth, async (req, res) => {
 // hiding the button in the browser is not a security boundary.
 router.delete('/:id', requireAdmin, async (req, res) => {
   const reviewId = Number(req.params.id);
-  if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(reviewId) || reviewId <= 0) {
+  const id = Array.isArray(req.params.id)
+  ? req.params.id[0]
+  : req.params.id;
+
+if (!id || !/^\d+$/.test(id) || !Number.isSafeInteger(reviewId) || reviewId <= 0) {
     res.status(400).json({ error: 'Review ID must be a positive integer' });
     return;
   }
