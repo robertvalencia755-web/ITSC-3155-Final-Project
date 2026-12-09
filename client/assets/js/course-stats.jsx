@@ -37,6 +37,8 @@ function CourseStats() {
         }
 
         loadStatistics();
+        window.addEventListener("course-review-submitted", loadStatistics);
+        return () => window.removeEventListener("course-review-submitted", loadStatistics);
     }, []);
 
     if (loading) {

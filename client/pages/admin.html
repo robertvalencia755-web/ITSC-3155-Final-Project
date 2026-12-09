@@ -33,6 +33,11 @@
                 <p class="eyebrow">ADMINISTRATIVE TOOLS</p>
                 <h2 id="admin-welcome">Welcome, Administrator</h2>
                 <p>Manage user accounts and review new course requests.</p>
+                <div class="admin-quick-actions">
+                    <button type="button" class="admin-button" id="open-add-course-btn">+ Add Course</button>
+                    <button type="button" class="admin-button" id="open-add-professor-btn">+ Add Professor</button>
+                    <button type="button" class="admin-button" id="open-add-department-btn">+ Add Department</button>
+                </div>
             </div>
 
             <!-- Dashboard statistics -->
@@ -68,10 +73,16 @@
                         <p>View, promote, and remove user accounts.</p>
                     </div>
 
-                    <button type="button" class="admin-button secondary"
-                            id="refresh-users">
-                        Refresh
-                    </button>
+                    <div class="panel-heading-actions">
+                        <button type="button" class="admin-button secondary"
+                                id="refresh-users">
+                            Refresh
+                        </button>
+                        <button type="button" class="admin-button"
+                                id="see-all-users">
+                            See All
+                        </button>
+                    </div>
                 </div>
 
                 <div class="table-container" tabindex="0"
@@ -115,23 +126,14 @@
                             <p>Review student-submitted course requests and
                             approve them into the catalogue.</p>
                         </div>
-                        <span class="pending-counter-pill"
-                        id="pending-requests-count">0 Pending</span>
-                    </div>
-    
-                    <div class="requests-toolbar" role="tablist"
-                    aria-label="Filter course requests">
-                        <button type="button" class="filter-tab-btn active"
-                        data-status-filter="all">All Requests</button>
-                        <button type="button" class="filter-tab-btn"
-                        data-status-filter="pending">Pending
-                        Requests</button>
-                        <button type="button" class="filter-tab-btn"
-                        data-status-filter="approved">Approved
-                        Requests</button>
-                        <button type="button" class="filter-tab-btn"
-                        data-status-filter="rejected">Rejected
-                        Requests</button>
+                        <div class="requests-header-actions">
+                            <span class="pending-counter-pill"
+                            id="pending-requests-count">0 Pending</span>
+                            <button type="button" class="admin-button"
+                                    id="see-all-course-requests">
+                                See All
+                            </button>
+                        </div>
                     </div>
 
                     <div id="admin-requests-feedback" class="admin-feedback"
@@ -143,8 +145,61 @@
                         requests...</p>
                     </div>
                 </section>
+
+           <!-- Professor Requests Management Section -->
+                <section class="requests-section"
+                id="professor-requests-section"
+                aria-labelledby="professor-requests-heading">
+                    <div class="requests-header">
+                        <div>
+                            <p class="eyebrow">FACULTY SUBMISSIONS</p>
+                            <h2 id="professor-requests-heading">Professor Requests</h2>
+                            <p>Review student-submitted professor requests and approve them into the catalogue.</p>
+                        </div>
+                        <div class="requests-header-actions">
+                            <span class="pending-counter-pill"
+                            id="pending-prof-requests-count">0 Pending</span>
+                            <button type="button" class="admin-button"
+                                    id="see-all-prof-requests">
+                                See All
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="admin-prof-requests-feedback" class="admin-feedback"
+                    role="status" hidden></div>
+
+                    <div id="professor-requests-container"
+                    class="requests-table-wrap">
+                        <p class="empty-requests-state">Loading professor requests...</p>
+                    </div>
+                </section>
         </section>
     </main>
+
+    <!-- See All Entries Modal -->
+    <div class="admin-modal-backdrop admin-see-all-backdrop" id="see-all-modal" role="dialog" aria-modal="true" aria-labelledby="see-all-modal-title" hidden>
+        <div class="admin-modal-card admin-see-all-card">
+            <div class="admin-modal-header">
+                <div>
+                    <h3 id="see-all-modal-title">All Entries</h3>
+                    <p class="see-all-modal-subtitle" id="see-all-modal-subtitle"></p>
+                </div>
+                <button type="button" class="admin-modal-close" id="see-all-modal-close" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div class="requests-toolbar" id="see-all-filter-toolbar" role="tablist" aria-label="Filter requests" hidden>
+                <button type="button" class="filter-tab-btn active" data-see-all-filter="all">All Requests</button>
+                <button type="button" class="filter-tab-btn" data-see-all-filter="pending">Pending Requests</button>
+                <button type="button" class="filter-tab-btn" data-see-all-filter="approved">Approved Requests</button>
+                <button type="button" class="filter-tab-btn" data-see-all-filter="rejected">Rejected Requests</button>
+            </div>
+
+            <div id="see-all-modal-feedback" class="admin-feedback" role="status" hidden></div>
+
+            <div id="see-all-modal-body" class="see-all-modal-body"></div>
+        </div>
+    </div>
 
     <!-- Approve Course Request Modal -->
     <div class="admin-modal-backdrop" id="approve-request-modal" role="dialog" aria-modal="true" aria-labelledby="approve-modal-title" hidden>
@@ -205,6 +260,68 @@
                 <div class="admin-modal-actions">
                     <button type="button" class="admin-btn admin-btn-secondary" id="reject-modal-cancel">Cancel</button>
                     <button type="submit" class="admin-btn admin-btn-danger" id="reject-modal-submit">Reject Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Catalogue Entry Modal (Course / Professor / Department) -->
+    <div class="admin-modal-backdrop" id="create-catalogue-modal" role="dialog" aria-modal="true" aria-labelledby="create-modal-title" hidden>
+        <div class="admin-modal-card">
+            <div class="admin-modal-header">
+                <h3 id="create-modal-title">Add to Catalogue</h3>
+                <button type="button" class="admin-modal-close" id="create-modal-close" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div class="requests-toolbar create-modal-tabs" role="tablist" aria-label="Catalogue item type">
+                <button type="button" class="filter-tab-btn active" data-create-tab="course" role="tab" aria-selected="true">Course</button>
+                <button type="button" class="filter-tab-btn" data-create-tab="professor" role="tab" aria-selected="false">Professor</button>
+                <button type="button" class="filter-tab-btn" data-create-tab="department" role="tab" aria-selected="false">Department</button>
+            </div>
+
+            <form id="create-catalogue-form" novalidate>
+                <div id="create-course-fields">
+                    <div class="admin-form-group">
+                        <label for="create-course-department">Department</label>
+                        <select id="create-course-department" required>
+                            <option value="">Select a department...</option>
+                        </select>
+                    </div>
+                    <div class="admin-form-group">
+                        <label for="create-course-code">Course Code</label>
+                        <input type="text" id="create-course-code" maxlength="30" placeholder="e.g., ITSC 3155" required>
+                    </div>
+                    <div class="admin-form-group">
+                        <label for="create-course-name">Course Name</label>
+                        <input type="text" id="create-course-name" maxlength="200" placeholder="e.g., Software Engineering" required>
+                    </div>
+                </div>
+
+                <div id="create-professor-fields" hidden>
+                    <div class="admin-form-group">
+                        <label for="create-prof-department">Department</label>
+                        <select id="create-prof-department" required>
+                            <option value="">Select a department...</option>
+                        </select>
+                    </div>
+                    <div class="admin-form-group">
+                        <label for="create-prof-name">Professor Name</label>
+                        <input type="text" id="create-prof-name" maxlength="150" placeholder="e.g., Dr. Ada Lovelace" required>
+                    </div>
+                </div>
+
+                <div id="create-department-fields" hidden>
+                    <div class="admin-form-group">
+                        <label for="create-dept-name">Department Name</label>
+                        <input type="text" id="create-dept-name" maxlength="100" placeholder="e.g., Data Science" required>
+                    </div>
+                </div>
+
+                <div class="admin-modal-error" id="create-modal-error" role="alert" hidden></div>
+
+                <div class="admin-modal-actions">
+                    <button type="button" class="admin-btn admin-btn-secondary" id="create-modal-cancel">Cancel</button>
+                    <button type="submit" class="admin-btn admin-btn-approve" id="create-modal-submit">Add Course</button>
                 </div>
             </form>
         </div>

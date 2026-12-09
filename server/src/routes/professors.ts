@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
+import { requireAdmin } from '../auth/session.js';
+import { parseDepartmentId } from '../Validation/courseRequestValidation.js';
+import { PROFESSOR_NAME_MAX, PROFESSOR_NAME_MIN } from '../Validation/professorRequestValidation.js';
 
 const router = Router();
 
@@ -39,6 +42,70 @@ router.get('/', async (req, res) => {
     res.status(500).json({
       error: 'Failed to fetch professors',
     });
+  }
+});
+
+// POST /api/professors
+// Admin-only: create a new professor in a department.
+router.post('/', requireAdmin, async (req, res) => {
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const rawName = typeof body.name === 'string' ? body.name.replace(/\0/g, '').trim() : '';
+  const departmentId = parseDepartmentId(body.department_id);
+
+  if (rawName.length < PROFESSOR_NAME_MIN || rawName.length > PROFESSOR_NAME_MAX) {
+    res.status(400).json({
+      error: `Professor name must be between ${PROFESSOR_NAME_MIN} and ${PROFESSOR_NAME_MAX} characters`,
+    });
+    return;
+  }
+
+  if (!departmentId) {
+    res.status(400).json({ error: 'A valid department ID is required' });
+    return;
+  }
+
+  try {
+    const department = await db
+      .selectFrom('departments')
+      .select(['department_id', 'department_name'])
+      .where('department_id', '=', departmentId)
+      .executeTakeFirst();
+
+    if (!department) {
+      res.status(400).json({ error: 'Department not found' });
+      return;
+    }
+
+    const existing = await db
+      .selectFrom('professors')
+      .select('professor_id')
+      .where('department_id', '=', departmentId)
+      .where(sql`lower(trim(name))`, '=', rawName.toLowerCase())
+      .executeTakeFirst();
+
+    if (existing) {
+      res.status(409).json({
+        error: 'A professor with this name already exists in this department',
+      });
+      return;
+    }
+
+    const created = await db
+      .insertInto('professors')
+      .values({
+        department_id: departmentId,
+        name: rawName,
+      })
+      .returning(['professor_id', 'name', 'department_id'])
+      .executeTakeFirstOrThrow();
+
+    res.status(201).json({
+      ...created,
+      department_name: department.department_name,
+    });
+  } catch (error) {
+    console.error('Failed to add professor:', error);
+    res.status(500).json({ error: 'Failed to add professor' });
   }
 });
 
@@ -101,6 +168,97 @@ router.get('/:id', async (req, res) => {
     res.status(500).json({
       error: 'Failed to fetch professor',
     });
+  }
+});
+
+// PATCH /api/professors/:id
+// Admin-only: update a professor's name and/or department.
+router.patch('/:id', requireAdmin, async (req, res) => {
+  const professorId = parseId(req.params.id);
+  if (!professorId) {
+    res.status(400).json({ error: 'Professor ID must be a positive integer' });
+    return;
+  }
+
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const updates: { name?: string; department_id?: number } = {};
+
+  if (body.name !== undefined) {
+    if (typeof body.name !== 'string') {
+      res.status(400).json({ error: 'Professor name must be a string' });
+      return;
+    }
+    const trimmedName = body.name.replace(/\0/g, '').trim();
+    if (trimmedName.length < PROFESSOR_NAME_MIN || trimmedName.length > PROFESSOR_NAME_MAX) {
+      res.status(400).json({
+        error: `Professor name must be between ${PROFESSOR_NAME_MIN} and ${PROFESSOR_NAME_MAX} characters`,
+      });
+      return;
+    }
+    updates.name = trimmedName;
+  }
+
+  if (body.department_id !== undefined) {
+    const deptId = parseDepartmentId(body.department_id);
+    if (!deptId) {
+      res.status(400).json({ error: 'A valid department ID is required' });
+      return;
+    }
+    updates.department_id = deptId;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: 'At least one field to update is required' });
+    return;
+  }
+
+  try {
+    const existing = await db
+      .selectFrom('professors')
+      .select('professor_id')
+      .where('professor_id', '=', professorId)
+      .executeTakeFirst();
+
+    if (!existing) {
+      res.status(404).json({ error: 'Professor not found' });
+      return;
+    }
+
+    if (updates.department_id !== undefined) {
+      const dept = await db
+        .selectFrom('departments')
+        .select('department_id')
+        .where('department_id', '=', updates.department_id)
+        .executeTakeFirst();
+
+      if (!dept) {
+        res.status(400).json({ error: 'Department not found' });
+        return;
+      }
+    }
+
+    await db
+      .updateTable('professors')
+      .set(updates)
+      .where('professor_id', '=', professorId)
+      .execute();
+
+    const updated = await db
+      .selectFrom('professors as p')
+      .innerJoin('departments as d', 'd.department_id', 'p.department_id')
+      .select([
+        'p.professor_id',
+        'p.name',
+        'p.department_id',
+        'd.department_name',
+      ])
+      .where('p.professor_id', '=', professorId)
+      .executeTakeFirstOrThrow();
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Failed to update professor:', error);
+    res.status(500).json({ error: 'Failed to update professor' });
   }
 });
 

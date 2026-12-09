@@ -4,6 +4,13 @@ import { db } from '../db/database.js';
 import { parseId, reviewStats, searchPattern } from './helpers.js';
 import { CourseServiceError, createCourseRecord } from '../services/courseService.js';
 import { requireAdmin } from '../auth/session.js';
+import {
+  COURSE_CODE_MAX,
+  COURSE_NAME_MAX,
+  COURSE_NAME_MIN,
+  normalizeCourseCode,
+  parseDepartmentId,
+} from '../Validation/courseRequestValidation.js';
 
 const router = Router();
 
@@ -170,6 +177,144 @@ router.get('/:id', async (req, res) => {
   } catch (error) {
     console.error('Failed to fetch course:', error);
     res.status(500).json({ error: 'Failed to fetch course' });
+  }
+});
+
+// PATCH /api/courses/:id
+// Admin-only: update a course's name, code, and/or department.
+router.patch('/:id', requireAdmin, async (req, res) => {
+  const courseId = parseId(req.params.id);
+  if (!courseId) {
+    res.status(400).json({ error: 'Course ID must be a positive integer' });
+    return;
+  }
+
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const updates: { course_name?: string; course_code?: string; department_id?: number } = {};
+
+  if (body.course_name !== undefined) {
+    if (typeof body.course_name !== 'string') {
+      res.status(400).json({ error: 'Course name must be a string' });
+      return;
+    }
+    const trimmedName = body.course_name.replace(/\0/g, '').trim();
+    if (trimmedName.length < COURSE_NAME_MIN || trimmedName.length > COURSE_NAME_MAX) {
+      res.status(400).json({
+        error: `Course name must be between ${COURSE_NAME_MIN} and ${COURSE_NAME_MAX} characters`,
+      });
+      return;
+    }
+    updates.course_name = trimmedName;
+  }
+
+  if (body.course_code !== undefined) {
+    if (typeof body.course_code !== 'string') {
+      res.status(400).json({ error: 'Course code must be a string' });
+      return;
+    }
+    const normalizedCode = normalizeCourseCode(body.course_code);
+    if (!normalizedCode || normalizedCode.length > COURSE_CODE_MAX) {
+      res.status(400).json({
+        error: `Course code must be between 1 and ${COURSE_CODE_MAX} characters`,
+      });
+      return;
+    }
+    updates.course_code = normalizedCode;
+  }
+
+  if (body.department_id !== undefined) {
+    const deptId = parseDepartmentId(body.department_id);
+    if (!deptId) {
+      res.status(400).json({ error: 'A valid department ID is required' });
+      return;
+    }
+    updates.department_id = deptId;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: 'At least one field to update is required' });
+    return;
+  }
+
+  try {
+    const existing = await db
+      .selectFrom('courses')
+      .select(['course_id', 'department_id', 'course_code', 'course_name'])
+      .where('course_id', '=', courseId)
+      .executeTakeFirst();
+
+    if (!existing) {
+      res.status(404).json({ error: 'Course not found' });
+      return;
+    }
+
+    if (updates.department_id !== undefined) {
+      const dept = await db
+        .selectFrom('departments')
+        .select('department_id')
+        .where('department_id', '=', updates.department_id)
+        .executeTakeFirst();
+
+      if (!dept) {
+        res.status(400).json({ error: 'Department not found' });
+        return;
+      }
+    }
+
+    const nextDepartmentId = updates.department_id ?? existing.department_id;
+    const nextCourseCode = updates.course_code ?? existing.course_code;
+
+    if (updates.department_id !== undefined || updates.course_code !== undefined) {
+      const duplicate = await db
+        .selectFrom('courses')
+        .select('course_id')
+        .where('department_id', '=', nextDepartmentId)
+        .where(sql`upper(trim(course_code))`, '=', nextCourseCode)
+        .where('course_id', '!=', courseId)
+        .executeTakeFirst();
+
+      if (duplicate) {
+        res.status(409).json({
+          error: 'A course with this code already exists in this department',
+        });
+        return;
+      }
+    }
+
+    await db
+      .updateTable('courses')
+      .set(updates)
+      .where('course_id', '=', courseId)
+      .execute();
+
+    const updated = await db
+      .selectFrom('courses as c')
+      .innerJoin('departments as d', 'd.department_id', 'c.department_id')
+      .select([
+        'c.course_id',
+        'c.course_code',
+        'c.course_name',
+        'c.department_id',
+        'd.department_name',
+      ])
+      .where('c.course_id', '=', courseId)
+      .executeTakeFirstOrThrow();
+
+    res.json(updated);
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      res.status(409).json({
+        error: 'A course with this code already exists in this department',
+      });
+      return;
+    }
+    console.error('Failed to update course:', error);
+    res.status(500).json({ error: 'Failed to update course' });
   }
 });
 

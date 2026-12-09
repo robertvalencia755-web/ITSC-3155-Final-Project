@@ -61,6 +61,8 @@
                         <label for="professor-filter">Professor</label>
                         <select id="professor-filter">
                             <option value="">All Professors</option>
+                            <option value="none">No Professors</option>
+                            <option value="only">Only Professors</option>
                         </select>
                     </div>
 
@@ -74,6 +76,9 @@
                     <button type="button" id="request-course-btn" class="btn btn-request">
                         + Request Course
                     </button>
+                    <button type="button" id="request-professor-btn" class="btn btn-request">
+                        + Request Professor
+                    </button>
                 </div>
 
             </form>
@@ -81,83 +86,39 @@
             <div id="request-confirmation-banner" class="request-banner" role="status" hidden></div>
         </section>
 
-<!-- Course Request -->
-<section class="card-section">
-
-    <details class="course-request-section">
-
-        <summary>Can't find your course?</summary>
-
-        <p>
-            Request a new course to be added to CourseLens.
-            All requests require administrator approval.
-        </p>
-
-        <p id="request-login-message" hidden>
-            Please
-            <a href="/pages/auth/logIn_page.html?next=/pages/catalogue.html">
-                log in
-            </a>
-            to submit a course request.
-        </p>
-
-        <form id="course-request-form" hidden>
-
-            <div class="search-field">
-                <label for="request-course-code">Course Code</label>
-                <input
-                    type="text"
-                    id="request-course-code"
-                    placeholder="e.g. ITSC 4990"
-                    maxlength="30"
-                    required
-                >
-            </div>
-
-            <div class="search-field">
-                <label for="request-course-name">Course Name</label>
-                <input
-                    type="text"
-                    id="request-course-name"
-                    placeholder="e.g. Advanced Software Development"
-                    maxlength="200"
-                    required
-                >
-            </div>
-
-            <div class="search-field">
-                <label for="request-department">Department</label>
-                <select id="request-department" required>
-                    <option value="">Select a department</option>
-                </select>
-            </div>
-
-            <p class="request-note">
-                Your course will appear in the catalogue after
-                an administrator approves your request.
-            </p>
-
-            <button type="submit" class="btn" id="submit-course-request">
-                Submit Course Request
-            </button>
-
-        </form>
-
-        <p id="course-request-feedback" role="status" hidden></p>
-
-    </details>
-
-</section>
-
         <!-- Search Results -->
         <section class="card-section">
             <div class="section-heading">
-                <h2>Courses</h2>
+                <h2 id="results-heading">Courses</h2>
                 <span id="results-count">Loading courses...</span>
             </div>
 
-            <div id="results-list" class="item-grid">
-                <!-- Course cards will be inserted here by JavaScript -->
+            <a id="professor-spotlight" class="professor-spotlight" href="#" hidden></a>
+
+            <div id="professor-results-section" hidden>
+                <h3 class="results-subheading">Professors</h3>
+                <div id="professor-results-list" class="item-grid">
+                    <!-- Professor cards will be inserted here by JavaScript -->
+                </div>
+                <div class="see-all-actions">
+                    <button type="button" id="see-all-professors-btn" class="btn btn-secondary see-all-btn" hidden>
+                        See All Professors
+                    </button>
+                </div>
+            </div>
+
+            <hr id="results-divider" class="results-divider" hidden>
+
+            <div id="course-results-section">
+                <h3 id="courses-subheading" class="results-subheading" hidden>Courses</h3>
+                <div id="results-list" class="item-grid">
+                    <!-- Course cards will be inserted here by JavaScript -->
+                </div>
+                <div class="see-all-actions">
+                    <button type="button" id="see-all-courses-btn" class="btn btn-secondary see-all-btn" hidden>
+                        See All Courses
+                    </button>
+                </div>
             </div>
         </section>
 
@@ -259,8 +220,74 @@
         </div>
     </div>
 
+    <!-- Request a Professor Modal -->
+    <div class="modal-backdrop" id="request-professor-modal" role="dialog" aria-modal="true" aria-labelledby="request-prof-modal-title" hidden>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="request-prof-modal-title">Request a Professor</h3>
+                <button type="button" class="modal-close-btn" id="request-prof-modal-close" aria-label="Close modal">&times;</button>
+            </div>
+
+            <div id="request-prof-auth-notice" class="request-auth-notice" hidden>
+                <p>You must be logged in as a student to submit a professor request.</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="request-prof-auth-cancel">Cancel</button>
+                    <a class="btn" href="/pages/auth/logIn_page.html?next=/pages/catalogue.html">Log In</a>
+                </div>
+            </div>
+
+            <form id="request-professor-form" novalidate>
+                <p class="modal-subtitle">
+                    Missing a professor from the catalogue? Submit their details below for administrator review.
+                </p>
+
+                <div class="form-group">
+                    <label for="req-prof-name">
+                        Professor Name <span class="required-mark" aria-hidden="true">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="req-prof-name"
+                        name="professor_name"
+                        maxlength="150"
+                        placeholder="e.g., Dr. Ada Lovelace"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="req-prof-department">
+                        Department <span class="required-mark" aria-hidden="true">*</span>
+                    </label>
+                    <select id="req-prof-department" name="department_id" required>
+                        <option value="">Select a department</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="req-prof-reason">
+                        Reason for Request <span class="optional-label">(optional)</span>
+                    </label>
+                    <textarea
+                        id="req-prof-reason"
+                        name="reason"
+                        rows="2"
+                        maxlength="1000"
+                        placeholder="Which course(s) do they teach? (e.g., Teaches ITSC 3155 this semester)"
+                    ></textarea>
+                </div>
+
+                <div id="request-prof-form-error" class="form-status error" role="alert" hidden></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="request-prof-cancel-btn">Cancel</button>
+                    <button type="submit" class="btn" id="request-prof-submit-btn">Submit Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script type="module" src="../assets/js/catalogue.js"></script>
     <script type="module" src="../assets/js/header.js"></script>
-    <script type="module" src="../assets/js/course-request.js"></script>
 </body>
 </html>

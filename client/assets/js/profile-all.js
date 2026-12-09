@@ -83,7 +83,14 @@ async function loadAllReviews() {
 
             const meta = document.createElement("div");
             meta.className = "review-meta";
-            meta.innerHTML = `<strong>Professor:</strong> ${review.professor_name || "N/A"} &bull; <strong>Semester:</strong> ${review.semester || "N/A"}`;
+            const parts = [
+                `Professor: ${review.professor_name || "N/A"}`,
+                `Semester: ${review.semester || "N/A"}`,
+                review.difficulty != null ? `Difficulty: ${review.difficulty}/5` : null,
+                review.usefulness != null ? `Usefulness: ${review.usefulness}/5` : null,
+                review.time_commitment != null ? `Time: ${Number(review.time_commitment)} hrs/wk` : null,
+            ].filter(Boolean);
+            meta.textContent = parts.join(" • ");
 
             const body = document.createElement("p");
             body.className = "review-body";

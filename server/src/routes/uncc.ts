@@ -103,6 +103,17 @@ router.post('/start', async (req, res, next) => {
       to: email,
       subject: 'Your CourseLens verification code',
       text: `Your CourseLens UNCC verification code is ${code}. It expires in ${CODE_MINUTES} minutes.`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto">
+          <h2 style="color:#005035">UNCC Student Verification</h2>
+          <p>Use the code below to verify your UNC Charlotte email address on CourseLens. It expires in <strong>${CODE_MINUTES} minutes</strong>.</p>
+          <div style="font-size:36px;font-weight:bold;letter-spacing:8px;text-align:center;
+                      background:#f4f6f5;border-radius:8px;padding:20px;margin:24px 0;color:#005035">
+            ${code}
+          </div>
+          <p style="color:#666;font-size:13px">If you didn't request this, you can safely ignore this email.</p>
+        </div>
+      `,
     });
 
     res.status(202).json({
