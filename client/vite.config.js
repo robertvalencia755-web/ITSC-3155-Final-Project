@@ -13,6 +13,7 @@ export default defineConfig({
         admin: resolve(rootDir, "pages/admin.html"),
         catalogue: resolve(rootDir, "pages/catalogue.html"),
         course: resolve(rootDir, "pages/course.html"),
+        writeReview: resolve(rootDir, "pages/write-review.html"),
         professor: resolve(rootDir, "pages/professor.html"),
         profile: resolve(rootDir, "pages/profile.html"),
         profileAll: resolve(rootDir, "pages/profile-all.html"),
