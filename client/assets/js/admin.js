@@ -762,7 +762,7 @@
                   catalogue.`,
                   "success"
               );
-              await loadCourseRequests();
+              await Promise.all([loadCourseRequests(), loadCatalogueData()]);
           } catch (error) {
               if (approveModalError) {
                   approveModalError.textContent = error.message || "Unable to approve course request.";
@@ -867,7 +867,7 @@
               closeRejectModal();
               showRequestFeedback(`Rejected request for
               "${rejectedName}".`, "success");
-              await loadCourseRequests();
+              await Promise.all([loadCourseRequests(), loadCatalogueData()]);
           } catch (error) {
               if (rejectModalError) {
                   rejectModalError.textContent = error.message || "Unable to reject course request.";
@@ -928,6 +928,12 @@
               ? "No professor requests submitted yet."
               : `No ${seeAllFilter} professor requests found.`;
           renderProfessorRequestsTable(seeAllModalBody, filtered, emptyMsg);
+          return;
+      }
+
+      if (activeSeeAllType?.startsWith("catalogue-")) {
+          const tab = activeSeeAllType.replace("catalogue-", "");
+          renderCatalogueTableIntoContainer(seeAllModalBody, tab, getFilteredCatalogueItems(tab));
       }
   }
 
@@ -942,7 +948,7 @@
           btn.classList.toggle("active", btn.dataset.seeAllFilter === "all");
       });
 
-      const showFilters = type !== "users";
+      const showFilters = type === "course-requests" || type === "professor-requests";
       if (seeAllFilterToolbar) {
           seeAllFilterToolbar.hidden = !showFilters;
       }
@@ -956,6 +962,15 @@
       } else if (type === "professor-requests") {
           if (seeAllModalTitle) seeAllModalTitle.textContent = "All Professor Requests";
           if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All student-submitted professor requests, most recent first.";
+      } else if (type === "catalogue-courses") {
+          if (seeAllModalTitle) seeAllModalTitle.textContent = "All Courses";
+          if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All courses in the CourseLens catalogue.";
+      } else if (type === "catalogue-professors") {
+          if (seeAllModalTitle) seeAllModalTitle.textContent = "All Professors";
+          if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All professors in the CourseLens catalogue.";
+      } else if (type === "catalogue-departments") {
+          if (seeAllModalTitle) seeAllModalTitle.textContent = "All Departments";
+          if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All academic departments in the CourseLens catalogue.";
       }
 
       renderSeeAllModalBody();
@@ -1012,7 +1027,7 @@
           content.hidden = false;
 
           await runAction(async () => {
-              await Promise.all([loadUsers(), loadCourseRequests(), loadProfessorRequests()]);
+              await Promise.all([loadUsers(), loadCourseRequests(), loadProfessorRequests(), loadCatalogueData()]);
           });
 
       } catch (error) {
@@ -1153,7 +1168,7 @@
                       const data = await res.json().catch(() => ({}));
                       if (!res.ok) throw new Error(data.error || "Unable to approve professor request.");
                       showProfRequestFeedback(`Approved Professor "${reqItem.professor_name}".`, "success");
-                      await loadProfessorRequests();
+                      await Promise.all([loadProfessorRequests(), loadCatalogueData()]);
                   } catch (err) {
                       showProfRequestFeedback(err.message, "error");
                   }
@@ -1417,6 +1432,7 @@
 
           closeCreateModal();
           showFeedback(successMessage);
+          await loadCatalogueData();
       } catch (err) {
           setCreateModalError(err.message || "Failed to create entry.");
       } finally {
@@ -1425,6 +1441,373 @@
               setCreateTab(activeCreateTab);
           }
       }
+  });
+
+  // ── Catalogue Management (Courses / Professors / Departments) ─────────────
+
+  const refreshCatalogueBtn = document.querySelector("#refresh-catalogue");
+  const seeAllCatalogueBtn = document.querySelector("#see-all-catalogue");
+  const catalogueTabBtns = document.querySelectorAll("[data-catalogue-tab]");
+  const catalogueCoursesCount = document.querySelector("#catalogue-courses-count");
+  const catalogueProfessorsCount = document.querySelector("#catalogue-professors-count");
+  const catalogueDepartmentsCount = document.querySelector("#catalogue-departments-count");
+  const catalogueSearchInput = document.querySelector("#catalogue-search-input");
+  const catalogueDeptFilter = document.querySelector("#catalogue-dept-filter");
+  const catalogueFeedback = document.querySelector("#catalogue-feedback");
+  const catalogueTableHead = document.querySelector("#catalogue-table-head");
+  const catalogueTableBody = document.querySelector("#catalogue-table-body");
+
+  let allCourses = [];
+  let allProfessors = [];
+  let activeCatalogueTab = "courses";
+  let catalogueSearch = "";
+  let catalogueDeptFilterId = "";
+
+  function showCatalogueFeedback(message, isError = false) {
+      if (catalogueFeedback) {
+          catalogueFeedback.textContent = message;
+          catalogueFeedback.className = `admin-feedback ${isError ? "error" : "success"}`;
+          catalogueFeedback.hidden = false;
+      }
+      if (activeSeeAllType?.startsWith("catalogue-") && seeAllModalFeedback) {
+          seeAllModalFeedback.textContent = message;
+          seeAllModalFeedback.className = `admin-feedback ${isError ? "error" : "success"}`;
+          seeAllModalFeedback.hidden = false;
+      }
+  }
+
+  function populateCatalogueDeptFilter() {
+      if (!catalogueDeptFilter) return;
+      const prev = catalogueDeptFilter.value;
+      catalogueDeptFilter.replaceChildren();
+
+      const allOpt = document.createElement("option");
+      allOpt.value = "";
+      allOpt.textContent = "All Departments";
+      catalogueDeptFilter.appendChild(allOpt);
+
+      catalogueDepartments.forEach((dept) => {
+          const opt = document.createElement("option");
+          opt.value = String(dept.department_id);
+          opt.textContent = dept.department_name;
+          catalogueDeptFilter.appendChild(opt);
+      });
+
+      if (prev && catalogueDepartments.some((d) => String(d.department_id) === prev)) {
+          catalogueDeptFilter.value = prev;
+      } else {
+          catalogueDeptFilterId = "";
+      }
+  }
+
+  function updateCatalogueCounts() {
+      if (catalogueCoursesCount) catalogueCoursesCount.textContent = String(allCourses.length);
+      if (catalogueProfessorsCount) catalogueProfessorsCount.textContent = String(allProfessors.length);
+      if (catalogueDepartmentsCount) catalogueDepartmentsCount.textContent = String(catalogueDepartments.length);
+  }
+
+  function getFilteredCatalogueItems(tab) {
+      const q = catalogueSearch.trim().toLowerCase();
+      const deptId = catalogueDeptFilterId ? Number(catalogueDeptFilterId) : null;
+
+      if (tab === "courses") {
+          return allCourses.filter((c) => {
+              if (deptId && Number(c.department_id) !== deptId) return false;
+              if (!q) return true;
+              return (
+                  (c.course_code || "").toLowerCase().includes(q) ||
+                  (c.course_name || "").toLowerCase().includes(q) ||
+                  (c.department_name || "").toLowerCase().includes(q)
+              );
+          });
+      }
+
+      if (tab === "professors") {
+          return allProfessors.filter((p) => {
+              if (deptId && Number(p.department_id) !== deptId) return false;
+              if (!q) return true;
+              return (
+                  (p.name || "").toLowerCase().includes(q) ||
+                  (p.department_name || "").toLowerCase().includes(q)
+              );
+          });
+      }
+
+      return catalogueDepartments.filter((d) => {
+          if (!q) return true;
+          return (d.department_name || "").toLowerCase().includes(q);
+      });
+  }
+
+  function createNavLink(text, href) {
+      const link = document.createElement("a");
+      link.className = "catalogue-nav-link";
+      link.href = href;
+      link.textContent = text;
+      return link;
+  }
+
+  function createActionLink(text, href) {
+      const link = document.createElement("a");
+      link.className = "admin-button secondary";
+      link.href = href;
+      link.textContent = text;
+      return link;
+  }
+
+  async function deleteCatalogueEntry(tab, id, label) {
+      let endpoint = "";
+      let confirmMsg = "";
+
+      if (tab === "courses") {
+          endpoint = `${API_URL}/courses/${id}`;
+          confirmMsg = `Delete course "${label}"? This will also permanently delete its professor associations and reviews.`;
+      } else if (tab === "professors") {
+          endpoint = `${API_URL}/professors/${id}`;
+          confirmMsg = `Delete professor "${label}"? This will also permanently delete their course associations and reviews.`;
+      } else {
+          endpoint = `${API_URL}/departments/${id}`;
+          confirmMsg = `Delete department "${label}"? Departments with existing courses or professors cannot be deleted until those are removed.`;
+      }
+
+      if (!window.confirm(confirmMsg)) {
+          return;
+      }
+
+      try {
+          const res = await fetch(endpoint, {
+              method: "DELETE",
+              credentials: "include",
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+              throw new Error(data.error || "Failed to delete entry.");
+          }
+
+          showCatalogueFeedback(data.message || `Deleted "${label}".`);
+          await loadCatalogueData();
+      } catch (err) {
+          showCatalogueFeedback(err.message || "Failed to delete entry.", true);
+      }
+  }
+
+  function renderCatalogueTableRows(thead, tbody, tab, items) {
+      if (!thead || !tbody) return;
+      thead.replaceChildren();
+      tbody.replaceChildren();
+
+      const headerRow = document.createElement("tr");
+      const columns =
+          tab === "courses"
+              ? ["Code", "Course Name", "Department", "Reviews", "Actions"]
+              : tab === "professors"
+              ? ["Professor", "Department", "Reviews", "Actions"]
+              : ["Department", "Courses", "Professors", "Actions"];
+
+      columns.forEach((colName) => {
+          const th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = colName;
+          headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      if (items.length === 0) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = columns.length;
+          cell.className = "empty-state";
+          cell.textContent = `No ${tab} found.`;
+          row.appendChild(cell);
+          tbody.appendChild(row);
+          return;
+      }
+
+      const courseCountByDept = new Map();
+      const profCountByDept = new Map();
+      if (tab === "departments") {
+          allCourses.forEach((c) => {
+              const id = Number(c.department_id);
+              courseCountByDept.set(id, (courseCountByDept.get(id) || 0) + 1);
+          });
+          allProfessors.forEach((p) => {
+              const id = Number(p.department_id);
+              profCountByDept.set(id, (profCountByDept.get(id) || 0) + 1);
+          });
+      }
+
+      items.forEach((item) => {
+          const row = document.createElement("tr");
+          const actionsCell = document.createElement("td");
+          const actions = document.createElement("div");
+          actions.className = "table-actions";
+
+          if (tab === "courses") {
+              const courseHref = `/pages/course.html?id=${encodeURIComponent(item.course_id)}`;
+              row.appendChild(createCell(item.course_code));
+
+              const nameCell = document.createElement("td");
+              nameCell.appendChild(createNavLink(item.course_name, courseHref));
+              row.appendChild(nameCell);
+
+              row.appendChild(createCell(item.department_name));
+              row.appendChild(createCell(String(Number(item.review_count || 0))));
+
+              actions.appendChild(createActionLink("View", courseHref));
+              actions.appendChild(
+                  createButton(
+                      "Delete",
+                      () => deleteCatalogueEntry("courses", item.course_id, `${item.course_code} — ${item.course_name}`),
+                      "danger"
+                  )
+              );
+          } else if (tab === "professors") {
+              const profHref = `/pages/professor.html?id=${encodeURIComponent(item.professor_id)}`;
+
+              const nameCell = document.createElement("td");
+              nameCell.appendChild(createNavLink(item.name, profHref));
+              row.appendChild(nameCell);
+
+              row.appendChild(createCell(item.department_name));
+              row.appendChild(createCell(String(Number(item.review_count || 0))));
+
+              actions.appendChild(createActionLink("View", profHref));
+              actions.appendChild(
+                  createButton(
+                      "Delete",
+                      () => deleteCatalogueEntry("professors", item.professor_id, item.name),
+                      "danger"
+                  )
+              );
+          } else {
+              const deptHref = `/pages/catalogue.html?department_id=${encodeURIComponent(item.department_id)}`;
+              const deptId = Number(item.department_id);
+
+              const nameCell = document.createElement("td");
+              nameCell.appendChild(createNavLink(item.department_name, deptHref));
+              row.appendChild(nameCell);
+
+              row.appendChild(createCell(String(courseCountByDept.get(deptId) || 0)));
+              row.appendChild(createCell(String(profCountByDept.get(deptId) || 0)));
+
+              actions.appendChild(createActionLink("Browse", deptHref));
+              actions.appendChild(
+                  createButton(
+                      "Delete",
+                      () => deleteCatalogueEntry("departments", item.department_id, item.department_name),
+                      "danger"
+                  )
+              );
+          }
+
+          actionsCell.appendChild(actions);
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+      });
+  }
+
+  function renderCatalogueTableIntoContainer(container, tab, items) {
+      if (!container) return;
+      const wrap = document.createElement("div");
+      wrap.className = "table-container";
+      const table = document.createElement("table");
+      table.className = "admin-table";
+      const thead = document.createElement("thead");
+      const tbody = document.createElement("tbody");
+      renderCatalogueTableRows(thead, tbody, tab, items);
+      table.append(thead, tbody);
+      wrap.appendChild(table);
+      container.replaceChildren(wrap);
+  }
+
+  function renderCatalogueTable() {
+      const filtered = getFilteredCatalogueItems(activeCatalogueTab);
+      const isFiltering = Boolean(catalogueSearch.trim() || (activeCatalogueTab !== "departments" && catalogueDeptFilterId));
+      const previewItems = isFiltering ? filtered : filtered.slice(0, PREVIEW_LIMIT);
+      renderCatalogueTableRows(catalogueTableHead, catalogueTableBody, activeCatalogueTab, previewItems);
+  }
+
+  function setCatalogueTab(tab) {
+      activeCatalogueTab = tab;
+      catalogueTabBtns.forEach((btn) => {
+          const isMatch = btn.dataset.catalogueTab === tab;
+          btn.classList.toggle("active", isMatch);
+          btn.setAttribute("aria-selected", String(isMatch));
+      });
+
+      if (catalogueDeptFilter) {
+          catalogueDeptFilter.hidden = tab === "departments";
+      }
+
+      if (catalogueSearchInput) {
+          catalogueSearchInput.placeholder =
+              tab === "courses"
+                  ? "Search courses by code, name, or department..."
+                  : tab === "professors"
+                  ? "Search professors by name or department..."
+                  : "Search departments by name...";
+      }
+
+      renderCatalogueTable();
+  }
+
+  async function loadCatalogueData() {
+      try {
+          const [coursesRes, professorsRes, deptsRes] = await Promise.all([
+              fetch(`${API_URL}/courses`),
+              fetch(`${API_URL}/professors`),
+              fetch(`${API_URL}/departments`),
+          ]);
+
+          if (!coursesRes.ok || !professorsRes.ok || !deptsRes.ok) {
+              throw new Error("Failed to load catalogue data.");
+          }
+
+          const [courses, professors, departments] = await Promise.all([
+              coursesRes.json(),
+              professorsRes.json(),
+              deptsRes.json(),
+          ]);
+
+          allCourses = Array.isArray(courses) ? courses : [];
+          allProfessors = Array.isArray(professors) ? professors : [];
+          catalogueDepartments = Array.isArray(departments) ? departments : [];
+
+          updateCatalogueCounts();
+          populateCatalogueDeptFilter();
+          populateDeptSelect(createCourseDeptSelect);
+          populateDeptSelect(createProfDeptSelect);
+          renderCatalogueTable();
+
+          if (activeSeeAllType?.startsWith("catalogue-")) {
+              renderSeeAllModalBody();
+          }
+      } catch (err) {
+          showCatalogueFeedback(err.message || "Failed to load catalogue data.", true);
+      }
+  }
+
+  catalogueTabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+          const tab = btn.dataset.catalogueTab;
+          if (!tab) return;
+          setCatalogueTab(tab);
+      });
+  });
+
+  catalogueSearchInput?.addEventListener("input", (e) => {
+      catalogueSearch = e.target.value || "";
+      renderCatalogueTable();
+  });
+
+  catalogueDeptFilter?.addEventListener("change", (e) => {
+      catalogueDeptFilterId = e.target.value || "";
+      renderCatalogueTable();
+  });
+
+  refreshCatalogueBtn?.addEventListener("click", () => loadCatalogueData());
+  seeAllCatalogueBtn?.addEventListener("click", () => {
+      openSeeAllModal(`catalogue-${activeCatalogueTab}`);
   });
 
   initializeAdmin();

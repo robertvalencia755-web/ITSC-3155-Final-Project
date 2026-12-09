@@ -113,6 +113,68 @@
 
             </section>
 
+            <!-- Catalogue management -->
+            <section class="admin-panel" id="catalogue-management-section" aria-labelledby="catalogue-management-heading">
+
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="catalogue-management-heading">Catalogue Management</h2>
+                        <p>Browse, navigate, and delete existing courses, professors, and departments.</p>
+                    </div>
+
+                    <div class="panel-heading-actions">
+                        <button type="button" class="admin-button secondary" id="refresh-catalogue">
+                            Refresh
+                        </button>
+                        <button type="button" class="admin-button" id="see-all-catalogue">
+                            See All
+                        </button>
+                    </div>
+                </div>
+
+                <div class="requests-toolbar catalogue-tabs" role="tablist" aria-label="Catalogue sections">
+                    <button type="button" class="filter-tab-btn active" data-catalogue-tab="courses" role="tab" aria-selected="true">
+                        Courses (<span id="catalogue-courses-count">0</span>)
+                    </button>
+                    <button type="button" class="filter-tab-btn" data-catalogue-tab="professors" role="tab" aria-selected="false">
+                        Professors (<span id="catalogue-professors-count">0</span>)
+                    </button>
+                    <button type="button" class="filter-tab-btn" data-catalogue-tab="departments" role="tab" aria-selected="false">
+                        Departments (<span id="catalogue-departments-count">0</span>)
+                    </button>
+                </div>
+
+                <div class="catalogue-controls">
+                    <input
+                        type="search"
+                        id="catalogue-search-input"
+                        class="catalogue-search-input"
+                        placeholder="Search courses by code, name, or department..."
+                        aria-label="Search catalogue"
+                    >
+                    <select id="catalogue-dept-filter" class="catalogue-dept-filter" aria-label="Filter by department">
+                        <option value="">All Departments</option>
+                    </select>
+                </div>
+
+                <p id="catalogue-feedback" class="admin-feedback" role="status" hidden></p>
+
+                <div class="table-container" tabindex="0" role="region" aria-label="Catalogue management table">
+                    <table class="admin-table" id="catalogue-table">
+                        <caption class="visually-hidden">
+                            CourseLens catalogue entries
+                        </caption>
+                        <thead id="catalogue-table-head"></thead>
+                        <tbody id="catalogue-table-body">
+                            <tr>
+                                <td colspan="5">Loading catalogue...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </section>
+
            
            <!-- Course Requests Management Section -->
                 <section class="requests-section"

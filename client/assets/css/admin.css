@@ -756,3 +756,70 @@
         flex-direction: row;
     }
 }
+
+/* Catalogue management controls */
+
+.catalogue-tabs {
+    margin-bottom: 16px;
+}
+
+.catalogue-controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.catalogue-search-input {
+    flex: 1 1 260px;
+    min-width: 200px;
+    padding: 10px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #1e293b;
+    background: #ffffff;
+}
+
+.catalogue-search-input:focus {
+    outline: 2px solid var(--green);
+    outline-offset: 1px;
+    border-color: var(--green);
+}
+
+.catalogue-dept-filter {
+    flex: 0 1 240px;
+    min-width: 180px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #1e293b;
+    background: #ffffff;
+}
+
+.catalogue-dept-filter:focus {
+    outline: 2px solid var(--green);
+    outline-offset: 1px;
+    border-color: var(--green);
+}
+
+.catalogue-nav-link {
+    color: var(--green);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.catalogue-nav-link:hover {
+    text-decoration: underline;
+}
+
+a.admin-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
