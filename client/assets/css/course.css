@@ -73,6 +73,7 @@ main {
     grid-template-columns: 1.1fr 0.9fr;
     gap: 20px;
     align-items: start;
+    margin-bottom: 20px;
 }
 
 .rating-section,
@@ -81,12 +82,6 @@ main {
     background-color: white;
     padding: 22px;
     border-radius: 10px;
-}
-
-.right-column {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
 }
 
 /* Statistics */
