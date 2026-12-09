@@ -103,6 +103,7 @@ async function loadExistingReviewForEdit(reviewId, user) {
     document.getElementById("textbook-used").value = review.textbook_used == null ? "" : String(Boolean(review.textbook_used));
     document.getElementById("skills").value = Array.isArray(review.skills) ? review.skills.join(", ") : "";
     document.getElementById("review-text").value = review.review_text || "";
+    document.getElementById("is-anonymous").checked = Boolean(review.is_anonymous);
 }
 
 async function initialize() {
@@ -147,7 +148,8 @@ form.addEventListener("submit", async (event) => {
         workload: document.getElementById("workload").value || null,
         skills: skillsRaw ? skillsRaw.split(",").map((skill) => skill.trim()).filter(Boolean) : null,
         time_commitment: hoursRaw === "" ? null : Number(hoursRaw),
-        review_text: reviewText || null
+        review_text: reviewText || null,
+        is_anonymous: document.getElementById("is-anonymous").checked
     };
     const isEditing = editingReviewId != null;
     submitButton.disabled = true;

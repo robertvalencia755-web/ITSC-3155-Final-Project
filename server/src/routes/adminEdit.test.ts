@@ -149,11 +149,27 @@ const { mockDb, state } = vi.hoisted(() => {
     const chain = {
       where: () => chain,
       returning: () => chain,
+      execute: async () => [],
       executeTakeFirst: async () => {
         if (table === 'reviews') {
           return state.deletedReview;
         }
+        if (table === 'courses') {
+          return state.course;
+        }
+        if (table === 'professors') {
+          return state.professor;
+        }
+        if (table === 'departments') {
+          return state.department;
+        }
         return undefined;
+      },
+      executeTakeFirstOrThrow: async () => {
+        if (table === 'departments') {
+          return state.department!;
+        }
+        throw new Error(`Unexpected executeTakeFirstOrThrow on ${table}`);
       },
     };
     return chain;
@@ -521,6 +537,109 @@ describe('Admin inline edit & review deletion routes', () => {
       expect(res.body).toMatchObject({
         department_id: 12,
         department_name: 'Data Science',
+      });
+    });
+  });
+
+  describe('DELETE /api/courses/:id', () => {
+    it('rejects unauthenticated and non-admin users', async () => {
+      expect((await request(app).delete('/api/courses/10')).status).toBe(401);
+
+      state.currentUser = regularUser;
+      expect((await request(app).delete('/api/courses/10')).status).toBe(403);
+    });
+
+    it('validates course ID and returns 404 when missing', async () => {
+      state.currentUser = adminUser;
+      expect((await request(app).delete('/api/courses/abc')).status).toBe(400);
+
+      state.course = undefined;
+      expect((await request(app).delete('/api/courses/999')).status).toBe(404);
+    });
+
+    it('deletes an existing course for admins', async () => {
+      state.currentUser = adminUser;
+
+      const res = await request(app).delete('/api/courses/10');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        message: 'Course deleted successfully',
+        course: {
+          course_id: 10,
+          course_code: 'ITSC 3155',
+        },
+      });
+    });
+  });
+
+  describe('DELETE /api/professors/:id', () => {
+    it('rejects unauthenticated and non-admin users', async () => {
+      expect((await request(app).delete('/api/professors/5')).status).toBe(401);
+
+      state.currentUser = regularUser;
+      expect((await request(app).delete('/api/professors/5')).status).toBe(403);
+    });
+
+    it('validates professor ID and returns 404 when missing', async () => {
+      state.currentUser = adminUser;
+      expect((await request(app).delete('/api/professors/abc')).status).toBe(400);
+
+      state.professor = undefined;
+      expect((await request(app).delete('/api/professors/999')).status).toBe(404);
+    });
+
+    it('deletes an existing professor for admins', async () => {
+      state.currentUser = adminUser;
+
+      const res = await request(app).delete('/api/professors/5');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        message: 'Professor deleted successfully',
+        professor: {
+          professor_id: 5,
+          name: 'Alice Moreno',
+        },
+      });
+    });
+  });
+
+  describe('DELETE /api/departments/:id', () => {
+    it('rejects unauthenticated and non-admin users', async () => {
+      expect((await request(app).delete('/api/departments/1')).status).toBe(401);
+
+      state.currentUser = regularUser;
+      expect((await request(app).delete('/api/departments/1')).status).toBe(403);
+    });
+
+    it('validates department ID and returns 404 when missing', async () => {
+      state.currentUser = adminUser;
+      expect((await request(app).delete('/api/departments/abc')).status).toBe(400);
+
+      state.department = undefined;
+      expect((await request(app).delete('/api/departments/999')).status).toBe(404);
+    });
+
+    it('returns 409 when department still has courses or professors', async () => {
+      state.currentUser = adminUser;
+
+      const res = await request(app).delete('/api/departments/1');
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatch(/courses or professors/i);
+    });
+
+    it('deletes an empty department for admins', async () => {
+      state.currentUser = adminUser;
+      state.course = undefined;
+      state.professor = undefined;
+
+      const res = await request(app).delete('/api/departments/1');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        message: 'Department deleted successfully',
+        department: {
+          department_id: 1,
+          department_name: 'Computer Science',
+        },
       });
     });
   });

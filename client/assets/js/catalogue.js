@@ -98,6 +98,11 @@ async function loadFilters() {
             professorFilter.appendChild(option);
         });
 
+        const initialDeptId = new URLSearchParams(window.location.search).get("department_id");
+        if (initialDeptId && departmentFilter.querySelector(`option[value="${CSS.escape(initialDeptId)}"]`)) {
+            departmentFilter.value = initialDeptId;
+        }
+
         updateProfessorSpotlight();
 
     } catch (error) {
@@ -726,5 +731,4 @@ requestProfForm?.addEventListener("submit", async (event) => {
 });
 
 // Load filters and all courses when the page opens
-loadFilters();
-searchCourses();
+loadFilters().then(() => searchCourses());

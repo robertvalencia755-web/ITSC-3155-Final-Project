@@ -586,7 +586,8 @@ router.get('/:id/reviews', async (req, res) => {
   }
 
   try {
-    const reviews = await db
+    const canSeeAnonymous = Boolean(req.user?.is_admin || req.user?.user_id === userId);
+    let query = db
       .selectFrom('reviews as r')
       .innerJoin('courses as c', 'c.course_id', 'r.course_id')
       .innerJoin('professors as p', 'p.professor_id', 'r.professor_id')
@@ -594,8 +595,13 @@ router.get('/:id/reviews', async (req, res) => {
       .select(['c.course_code', 'c.course_name', 'p.name as professor_name'])
       .where('r.user_id', '=', userId)
       .orderBy('r.date_written', 'desc')
-      .orderBy('r.review_id', 'desc')
-      .execute();
+      .orderBy('r.review_id', 'desc');
+
+    if (!canSeeAnonymous) {
+      query = query.where('r.is_anonymous', '=', false);
+    }
+
+    const reviews = await query.execute();
 
     res.json(reviews);
   } catch (error) {

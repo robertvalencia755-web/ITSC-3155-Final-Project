@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
-import { parseId, reviewStats, searchPattern } from './helpers.js';
+import { parseId, reviewStats, sanitizeReviewForViewer, searchPattern } from './helpers.js';
 import { CourseServiceError, createCourseRecord } from '../services/courseService.js';
 import { requireAdmin } from '../auth/session.js';
 import {
@@ -318,6 +318,37 @@ router.patch('/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// DELETE /api/courses/:id
+// Admin-only: permanently delete a course and its cascaded professor links/reviews.
+router.delete('/:id', requireAdmin, async (req, res) => {
+  const courseId = parseId(req.params.id);
+  if (!courseId) {
+    res.status(400).json({ error: 'Course ID must be a positive integer' });
+    return;
+  }
+
+  try {
+    const deleted = await db
+      .deleteFrom('courses')
+      .where('course_id', '=', courseId)
+      .returning(['course_id', 'course_code', 'course_name'])
+      .executeTakeFirst();
+
+    if (!deleted) {
+      res.status(404).json({ error: 'Course not found' });
+      return;
+    }
+
+    res.json({
+      message: 'Course deleted successfully',
+      course: deleted,
+    });
+  } catch (error) {
+    console.error('Failed to delete course:', error);
+    res.status(500).json({ error: 'Failed to delete course' });
+  }
+});
+
 // GET /api/courses/:id/reviews
 // Newest first. Optional ?professor_id= to show one professor's section.
 router.get('/:id/reviews', async (req, res) => {
@@ -345,7 +376,8 @@ router.get('/:id/reviews', async (req, res) => {
       query = query.where('r.professor_id', '=', professorId);
     }
 
-    res.json(await query.execute());
+    const reviews = await query.execute();
+    res.json(reviews.map((review) => sanitizeReviewForViewer(review, req.user)));
   } catch (error) {
     console.error('Failed to fetch course reviews:', error);
     res.status(500).json({ error: 'Failed to fetch course reviews' });

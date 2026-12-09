@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
-import { parseId, reviewStats, searchPattern } from './helpers.js';
+import { parseId, reviewStats, sanitizeReviewForViewer, searchPattern } from './helpers.js';
 import { requireAdmin } from '../auth/session.js';
 import { parseDepartmentId } from '../Validation/courseRequestValidation.js';
 import { PROFESSOR_NAME_MAX, PROFESSOR_NAME_MIN } from '../Validation/professorRequestValidation.js';
@@ -262,6 +262,37 @@ router.patch('/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// DELETE /api/professors/:id
+// Admin-only: permanently delete a professor and their cascaded course links/reviews.
+router.delete('/:id', requireAdmin, async (req, res) => {
+  const professorId = parseId(req.params.id);
+  if (!professorId) {
+    res.status(400).json({ error: 'Professor ID must be a positive integer' });
+    return;
+  }
+
+  try {
+    const deleted = await db
+      .deleteFrom('professors')
+      .where('professor_id', '=', professorId)
+      .returning(['professor_id', 'name'])
+      .executeTakeFirst();
+
+    if (!deleted) {
+      res.status(404).json({ error: 'Professor not found' });
+      return;
+    }
+
+    res.json({
+      message: 'Professor deleted successfully',
+      professor: deleted,
+    });
+  } catch (error) {
+    console.error('Failed to delete professor:', error);
+    res.status(500).json({ error: 'Failed to delete professor' });
+  }
+});
+
 // GET /api/professors/:id/reviews
 // Newest first, across every course this professor teaches.
 router.get('/:id/reviews', async (req, res) => {
@@ -283,7 +314,7 @@ router.get('/:id/reviews', async (req, res) => {
       .orderBy('r.review_id', 'desc')
       .execute();
 
-    res.json(reviews);
+    res.json(reviews.map((review) => sanitizeReviewForViewer(review, req.user)));
   } catch (error) {
     console.error('Failed to fetch professor reviews:', error);
     res.status(500).json({
