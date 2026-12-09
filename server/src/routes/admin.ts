@@ -465,7 +465,7 @@ router.post('/professor-requests/:id/approve', async (req, res, next) => {
         .selectFrom('professors')
         .selectAll()
         .where('department_id', '=', existing.department_id)
-        .where('name', 'ilike', existing.professor_name.trim())
+        .where(sql`lower(trim(name))`, '=', existing.professor_name.trim().toLowerCase())
         .executeTakeFirst();
 
       if (!professor) {

@@ -60,6 +60,17 @@ router.post('/', async (req, res, next) => {
       department_name: department.department_name,
     });
   } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      res.status(409).json({
+        error: 'A pending course request with this course code already exists in this department',
+      });
+      return;
+    }
     next(error);
   }
 });

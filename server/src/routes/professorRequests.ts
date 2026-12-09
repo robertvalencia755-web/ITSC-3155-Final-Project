@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { sql } from 'kysely';
 import { db } from '../db/database.js';
 import { requireAuth } from '../auth/session.js';
 import { validateProfessorRequestInput } from '../Validation/professorRequestValidation.js';
@@ -54,6 +55,26 @@ router.post('/', async (req, res, next) => {
       return;
     }
 
+    let duplicateQuery = db
+      .selectFrom('professor_requests')
+      .select('request_id')
+      .where('department_id', '=', department.department_id)
+      .where('status', '=', 'Pending')
+      .where(sql`lower(trim(professor_name))`, '=', professor_name.trim().toLowerCase());
+
+    duplicateQuery =
+      course_id === null
+        ? duplicateQuery.where('course_id', 'is', null)
+        : duplicateQuery.where('course_id', '=', course_id);
+
+    const existingPending = await duplicateQuery.executeTakeFirst();
+    if (existingPending) {
+      res.status(409).json({
+        error: 'A pending request for this professor already exists',
+      });
+      return;
+    }
+
     const created = await db
       .insertInto('professor_requests')
       .values({
@@ -83,6 +104,17 @@ router.post('/', async (req, res, next) => {
       course_name: courseName,
     });
   } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === '23505'
+    ) {
+      res.status(409).json({
+        error: 'A pending request for this professor already exists',
+      });
+      return;
+    }
     next(error);
   }
 });
