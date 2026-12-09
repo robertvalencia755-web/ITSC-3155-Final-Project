@@ -61,6 +61,8 @@
                         <label for="professor-filter">Professor</label>
                         <select id="professor-filter">
                             <option value="">All Professors</option>
+                            <option value="none">No Professors</option>
+                            <option value="only">Only Professors</option>
                         </select>
                     </div>
 
@@ -87,12 +89,26 @@
         <!-- Search Results -->
         <section class="card-section">
             <div class="section-heading">
-                <h2>Courses</h2>
+                <h2 id="results-heading">Courses</h2>
                 <span id="results-count">Loading courses...</span>
             </div>
 
-            <div id="results-list" class="item-grid">
-                <!-- Course cards will be inserted here by JavaScript -->
+            <a id="professor-spotlight" class="professor-spotlight" href="#" hidden></a>
+
+            <div id="professor-results-section" hidden>
+                <h3 class="results-subheading">Professors</h3>
+                <div id="professor-results-list" class="item-grid">
+                    <!-- Professor cards will be inserted here by JavaScript -->
+                </div>
+            </div>
+
+            <hr id="results-divider" class="results-divider" hidden>
+
+            <div id="course-results-section">
+                <h3 id="courses-subheading" class="results-subheading" hidden>Courses</h3>
+                <div id="results-list" class="item-grid">
+                    <!-- Course cards will be inserted here by JavaScript -->
+                </div>
             </div>
         </section>
 
