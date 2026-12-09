@@ -10,45 +10,14 @@ const courseCode = document.getElementById("course-code");
 const courseDepartment = document.getElementById("course-department");
 const professorList = document.getElementById("professor-list");
 const reviewsList = document.getElementById("reviews-list");
+const statsContainer = document.getElementById("course-stats");
 const saveButton = document.getElementById("save-course");
-const writeReviewBtn = document.getElementById("write-review-btn");
-
-const reviewModal = document.getElementById("review-modal");
-const reviewModalTitle = document.getElementById("review-modal-title");
-const reviewModalClose = document.getElementById("review-modal-close");
-const reviewCancelBtn = document.getElementById("review-cancel-btn");
-const reviewForm = document.getElementById("review-form");
-const reviewProfessorSelect = document.getElementById("review-professor");
-const reviewSemesterSeason = document.getElementById("review-semester-season");
-const reviewSemesterYear = document.getElementById("review-semester-year");
-const reviewOverallPicker = document.getElementById("review-overall-picker");
-const overallRatingLabel = document.getElementById("overall-rating-label");
-const reviewDifficultyPicker = document.getElementById("review-difficulty-picker");
-const reviewUsefulnessPicker = document.getElementById("review-usefulness-picker");
-const reviewTimeCommitment = document.getElementById("review-time-commitment");
-const reviewGrade = document.getElementById("review-grade");
-const reviewTextbook = document.getElementById("review-textbook");
-const reviewText = document.getElementById("review-text");
-const reviewFormStatus = document.getElementById("review-form-status");
-const reviewSubmitBtn = document.getElementById("review-submit-btn");
-
-const REQUEST_PROFESSOR_VALUE = "__request_professor__";
-const reviewFormFields = document.getElementById("review-form-fields");
-const inlineProfRequest = document.getElementById("inline-prof-request");
-const inlineProfName = document.getElementById("inline-prof-name");
-const inlineProfReason = document.getElementById("inline-prof-reason");
-const inlineProfStatus = document.getElementById("inline-prof-status");
-const inlineProfBackBtn = document.getElementById("inline-prof-back-btn");
-const inlineProfSubmitBtn = document.getElementById("inline-prof-submit-btn");
+const writeReviewLink = document.getElementById("write-review-link");
 
 let loadedCourse = null;
 let currentUser = null;
 let allDepartments = null;
-let allProfessors = [];
-let selectedOverall = 0;
-let selectedDifficulty = 0;
-let selectedUsefulness = 0;
-let editingReviewId = null;
+let adminEditingInitialized = false;
 
 // Display a message if the page was opened without a course ID.
 if (!courseId || !/^\d+$/.test(courseId)) {
@@ -63,23 +32,25 @@ function showPageError(message) {
     courseCode.textContent = "";
     professorList.textContent = message;
     reviewsList.textContent = message;
+    if (statsContainer) {
+        statsContainer.textContent = message;
+    }
 
     if (saveButton) {
         saveButton.disabled = true;
     }
 
-    if (writeReviewBtn) {
-        writeReviewBtn.disabled = true;
+    if (writeReviewLink) {
+        writeReviewLink.hidden = true;
     }
 }
 
 // Fetch course information and reviews.
 async function loadCoursePage() {
     try {
-        const [courseResponse, reviewsResponse, professorsResponse, user] = await Promise.all([
+        const [courseResponse, reviewsResponse, user] = await Promise.all([
             fetch(`${API_URL}/courses/${courseId}`),
             fetch(`${API_URL}/courses/${courseId}/reviews`),
-            fetch(`${API_URL}/professors`),
             getCurrentUser()
         ]);
 
@@ -99,16 +70,21 @@ async function loadCoursePage() {
 
         const course = await courseResponse.json();
         const reviews = await reviewsResponse.json();
-        allProfessors = professorsResponse.ok ? await professorsResponse.json() : (course.professors || []);
 
         loadedCourse = course;
 
         displayCourseInformation(course);
-        if (currentUser?.is_admin) {
+        displayCourseStatistics(course);
+        if (currentUser?.is_admin && !adminEditingInitialized) {
+            adminEditingInitialized = true;
             initCourseAdminEditing();
         }
         displayProfessors(course.professors);
         displayReviews(reviews);
+
+        if (writeReviewLink) {
+            writeReviewLink.href = `/pages/write-review.html?course_id=${encodeURIComponent(courseId)}`;
+        }
 
         document.title = `CourseLens - ${course.course_code}`;
     } catch (error) {
@@ -119,6 +95,9 @@ async function loadCoursePage() {
         courseCode.textContent = "";
         professorList.textContent = error.message;
         reviewsList.textContent = error.message;
+        if (statsContainer) {
+            statsContainer.textContent = error.message;
+        }
     }
 }
 
@@ -194,6 +173,72 @@ function displayCourseInformation(course) {
     courseName.textContent = course.course_name;
     courseCode.textContent = course.course_code;
     courseDepartment.textContent = course.department_name;
+}
+
+function formatRating(value) {
+    return value == null ? "N/A" : `${Number(value).toFixed(1)} / 5`;
+}
+
+function getPercentage(value) {
+    return value == null ? null : Math.min(100, Math.max(0, Number(value) / 5 * 100));
+}
+
+// Statistics are rendered from the same course API response as the rest of the page.
+function displayCourseStatistics(course) {
+    if (!statsContainer) return;
+    statsContainer.replaceChildren();
+    const count = Number(course.review_count) || 0;
+    if (!count) {
+        const empty = document.createElement("p");
+        empty.className = "empty-message";
+        empty.textContent = "No reviews yet. Statistics will appear after students submit reviews.";
+        statsContainer.appendChild(empty);
+        return;
+    }
+
+    const stats = [
+        { title: "Overall Rating", value: formatRating(course.avg_rating), description: "Average student rating", percentage: getPercentage(course.avg_rating) },
+        { title: "Difficulty", value: formatRating(course.avg_difficulty), description: "Average difficulty", percentage: getPercentage(course.avg_difficulty) },
+        { title: "Weekly Workload", value: course.avg_time_commitment == null ? "N/A" : `${Number(course.avg_time_commitment).toFixed(1)} hrs`, description: "Average weekly time commitment", percentage: null },
+        { title: "Usefulness", value: formatRating(course.avg_usefulness), description: "Average usefulness rating", percentage: getPercentage(course.avg_usefulness) }
+    ];
+
+    const grid = document.createElement("div");
+    grid.className = "stats-grid";
+    for (const stat of stats) {
+        const card = document.createElement("div");
+        card.className = "stat-card";
+
+        const heading = document.createElement("div");
+        heading.className = "stat-heading";
+        const title = document.createElement("h3");
+        title.textContent = stat.title;
+        const value = document.createElement("strong");
+        value.textContent = stat.value;
+        heading.append(title, value);
+        card.appendChild(heading);
+
+        if (stat.percentage !== null) {
+            const bar = document.createElement("div");
+            bar.className = "stat-bar";
+            const fill = document.createElement("div");
+            fill.className = "stat-bar-fill";
+            fill.style.width = `${stat.percentage}%`;
+            bar.appendChild(fill);
+            card.appendChild(bar);
+        }
+
+        const description = document.createElement("p");
+        description.textContent = stat.description;
+        card.appendChild(description);
+        grid.appendChild(card);
+    }
+
+    statsContainer.appendChild(grid);
+    const note = document.createElement("p");
+    note.className = "review-count";
+    note.textContent = `Based on ${count} student review${count === 1 ? "" : "s"}`;
+    statsContainer.appendChild(note);
 }
 
 // Display the professors who teach this course.
@@ -285,7 +330,11 @@ function displayReviews(reviews) {
 
             if (canEdit) {
                 const editBtn = createEditReviewButton({
-                    onClick: () => openReviewModal(review),
+                    onClick: () => {
+                        window.location.assign(
+                            `/pages/write-review.html?course_id=${encodeURIComponent(courseId)}&review_id=${encodeURIComponent(review.review_id)}`
+                        );
+                    },
                 });
                 headerActions.appendChild(editBtn);
             }
@@ -308,7 +357,6 @@ function displayReviews(reviews) {
                             throw new Error(data.error || "Failed to delete review.");
                         }
                         await loadCoursePage();
-                        window.dispatchEvent(new CustomEvent("course-review-submitted"));
                     },
                     onError: (message) => {
                         deleteErrorEl.textContent = message;
@@ -414,7 +462,7 @@ async function initSaveCourseButton() {
     updateSaveButton();
 
     // Sync from the signed-in user's backend saved courses
-    fetch(`${API_URL}/users/${currentUserId}/saved-courses`)
+    fetch(`${API_URL}/users/${currentUserId}/saved-courses`, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : []))
         .then((courses) => {
             if (Array.isArray(courses)) {
@@ -442,393 +490,10 @@ async function initSaveCourseButton() {
         const method = isSaved ? "DELETE" : "POST";
         fetch(`${API_URL}/users/${currentUserId}/saved-courses/${strId}`, {
             method,
+            credentials: "include",
         }).catch(() => {});
     });
 }
 
 initSaveCourseButton();
 
-function setReviewFormStatus(message, type = "") {
-    if (!reviewFormStatus) return;
-    reviewFormStatus.textContent = message;
-    reviewFormStatus.className = `review-form-status ${type}`.trim();
-}
-
-function updateStarPicker(rating) {
-    if (!reviewOverallPicker) return;
-    const buttons = reviewOverallPicker.querySelectorAll(".star-btn");
-    buttons.forEach((btn) => {
-        const val = Number(btn.dataset.value);
-        btn.classList.toggle("active", val <= rating);
-        btn.setAttribute("aria-checked", String(val === rating));
-    });
-    if (overallRatingLabel) {
-        overallRatingLabel.textContent = rating > 0 ? `${rating} / 5 stars` : "Select rating";
-    }
-}
-
-function updateScalePicker(container, value) {
-    if (!container) return;
-    container.querySelectorAll(".scale-btn").forEach((btn) => {
-        const val = Number(btn.dataset.value);
-        btn.classList.toggle("selected", val === value);
-        btn.setAttribute("aria-checked", String(val === value));
-    });
-}
-
-function populateProfessorSelect(professors) {
-    if (!reviewProfessorSelect) return;
-    reviewProfessorSelect.replaceChildren();
-
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent =
-        professors && professors.length > 0
-            ? "Select a professor..."
-            : "No professors available";
-    reviewProfessorSelect.appendChild(placeholder);
-
-    (professors || []).forEach((prof) => {
-        const option = document.createElement("option");
-        option.value = String(prof.professor_id);
-        option.textContent = prof.department_name
-            ? `${prof.name} (${prof.department_name})`
-            : prof.name;
-        reviewProfessorSelect.appendChild(option);
-    });
-
-    const requestOption = document.createElement("option");
-    requestOption.value = REQUEST_PROFESSOR_VALUE;
-    requestOption.textContent = "+ Request a missing professor...";
-    reviewProfessorSelect.appendChild(requestOption);
-
-    const courseProfs = loadedCourse?.professors || [];
-    if (courseProfs.length === 1) {
-        reviewProfessorSelect.value = String(courseProfs[0].professor_id);
-    }
-}
-
-function setInlineProfStatus(message, type = "") {
-    if (!inlineProfStatus) return;
-    inlineProfStatus.textContent = message;
-    inlineProfStatus.className = `review-form-status ${type}`.trim();
-}
-
-function toggleInlineProfessorRequest(show) {
-    if (inlineProfRequest) inlineProfRequest.hidden = !show;
-    if (reviewFormFields) reviewFormFields.hidden = show;
-    if (show) {
-        setInlineProfStatus("");
-        setReviewFormStatus("");
-        if (inlineProfSubmitBtn) {
-            inlineProfSubmitBtn.disabled = false;
-            inlineProfSubmitBtn.textContent = "Submit Professor Request";
-        }
-        inlineProfName?.focus();
-    } else if (reviewProfessorSelect?.value === REQUEST_PROFESSOR_VALUE) {
-        reviewProfessorSelect.value = "";
-    }
-}
-
-function resetReviewForm() {
-    if (reviewForm) reviewForm.reset();
-    editingReviewId = null;
-    selectedOverall = 0;
-    selectedDifficulty = 0;
-    selectedUsefulness = 0;
-    updateStarPicker(0);
-    updateScalePicker(reviewDifficultyPicker, 0);
-    updateScalePicker(reviewUsefulnessPicker, 0);
-    if (reviewSemesterSeason) reviewSemesterSeason.value = "Fall";
-    if (reviewSemesterYear) reviewSemesterYear.value = String(new Date().getFullYear());
-    setReviewFormStatus("");
-    setInlineProfStatus("");
-    toggleInlineProfessorRequest(false);
-    if (reviewModalTitle) {
-        reviewModalTitle.textContent = "Write a Review";
-    }
-    if (reviewSubmitBtn) {
-        reviewSubmitBtn.disabled = false;
-        reviewSubmitBtn.textContent = "Submit Review";
-    }
-}
-
-function openReviewModal(reviewToEdit = null) {
-    if (!reviewModal) return;
-    resetReviewForm();
-    const profOptions = allProfessors.length > 0 ? allProfessors : (loadedCourse?.professors || []);
-    populateProfessorSelect(profOptions);
-    if (profOptions.length === 0) {
-        setReviewFormStatus(
-            "No professors exist yet. You can request a missing professor from the Professor dropdown above.",
-            "error"
-        );
-        if (reviewSubmitBtn) reviewSubmitBtn.disabled = true;
-    }
-
-    if (reviewToEdit && reviewToEdit.review_id != null) {
-        editingReviewId = reviewToEdit.review_id;
-        if (reviewModalTitle) {
-            reviewModalTitle.textContent = "Edit Review";
-        }
-        if (reviewSubmitBtn) {
-            reviewSubmitBtn.textContent = "Save Changes";
-        }
-        if (reviewProfessorSelect && reviewToEdit.professor_id != null) {
-            reviewProfessorSelect.value = String(reviewToEdit.professor_id);
-        }
-        if (typeof reviewToEdit.semester === "string") {
-            const [season, year] = reviewToEdit.semester.trim().split(/\s+/);
-            if (reviewSemesterSeason && season) {
-                const normalizedSeason = season.charAt(0).toUpperCase() + season.slice(1).toLowerCase();
-                if (["Fall", "Spring", "Summer"].includes(normalizedSeason)) {
-                    reviewSemesterSeason.value = normalizedSeason;
-                }
-            }
-            if (reviewSemesterYear && year) {
-                reviewSemesterYear.value = year;
-            }
-        }
-        selectedOverall = Number(reviewToEdit.overall_rating) || 0;
-        selectedDifficulty = Number(reviewToEdit.difficulty) || 0;
-        selectedUsefulness = Number(reviewToEdit.usefulness) || 0;
-        updateStarPicker(selectedOverall);
-        updateScalePicker(reviewDifficultyPicker, selectedDifficulty);
-        updateScalePicker(reviewUsefulnessPicker, selectedUsefulness);
-        if (reviewTimeCommitment) {
-            reviewTimeCommitment.value =
-                reviewToEdit.time_commitment != null ? String(reviewToEdit.time_commitment) : "";
-        }
-        if (reviewGrade) {
-            reviewGrade.value = reviewToEdit.grade || "";
-        }
-        if (reviewTextbook) {
-            reviewTextbook.checked = Boolean(reviewToEdit.textbook_used);
-        }
-        if (reviewText) {
-            reviewText.value = reviewToEdit.review_text || "";
-        }
-    }
-
-    reviewModal.classList.add("open");
-}
-
-function closeReviewModal() {
-    if (!reviewModal) return;
-    reviewModal.classList.remove("open");
-    setReviewFormStatus("");
-}
-
-function initReviewModal() {
-    if (!writeReviewBtn || !reviewModal || !reviewForm) return;
-
-    writeReviewBtn.addEventListener("click", async () => {
-        const user = await getCurrentUser();
-        if (!user || !user.user_id) {
-            const next = encodeURIComponent(window.location.pathname + window.location.search);
-            window.location.assign(`/pages/auth/logIn_page.html?next=${next}`);
-            return;
-        }
-        openReviewModal();
-    });
-
-    reviewModalClose?.addEventListener("click", closeReviewModal);
-    reviewCancelBtn?.addEventListener("click", closeReviewModal);
-    reviewModal.addEventListener("click", (e) => {
-        if (e.target === reviewModal) closeReviewModal();
-    });
-
-    reviewProfessorSelect?.addEventListener("change", () => {
-        const isRequest = reviewProfessorSelect.value === REQUEST_PROFESSOR_VALUE;
-        toggleInlineProfessorRequest(isRequest);
-    });
-
-    inlineProfBackBtn?.addEventListener("click", () => {
-        toggleInlineProfessorRequest(false);
-    });
-
-    inlineProfSubmitBtn?.addEventListener("click", async () => {
-        setInlineProfStatus("");
-        const professorName = inlineProfName?.value.trim() ?? "";
-        const reason = inlineProfReason?.value.trim() ?? "";
-
-        if (professorName.length < 2) {
-            setInlineProfStatus("Please enter a valid professor name (at least 2 characters).", "error");
-            inlineProfName?.focus();
-            return;
-        }
-
-        if (inlineProfSubmitBtn) {
-            inlineProfSubmitBtn.disabled = true;
-            inlineProfSubmitBtn.textContent = "Submitting...";
-        }
-
-        try {
-            const response = await fetch(`${API_URL}/professor-requests`, {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    professor_name: professorName,
-                    department_id: loadedCourse?.department_id ?? null,
-                    course_id: Number(courseId),
-                    reason: reason || null,
-                }),
-            });
-
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || "Unable to submit professor request.");
-            }
-
-            if (inlineProfName) inlineProfName.value = "";
-            if (inlineProfReason) inlineProfReason.value = "";
-            setInlineProfStatus(
-                `Request for "${data.professor_name || professorName}" sent to administrators for review!`,
-                "success"
-            );
-        } catch (error) {
-            setInlineProfStatus(error.message || "Unable to submit professor request.", "error");
-        } finally {
-            if (inlineProfSubmitBtn) {
-                inlineProfSubmitBtn.disabled = false;
-                inlineProfSubmitBtn.textContent = "Submit Professor Request";
-            }
-        }
-    });
-
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && reviewModal.classList.contains("open")) {
-            closeReviewModal();
-        }
-    });
-
-    reviewOverallPicker?.querySelectorAll(".star-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            selectedOverall = Number(btn.dataset.value);
-            updateStarPicker(selectedOverall);
-        });
-        btn.addEventListener("mouseenter", () => {
-            const hoverVal = Number(btn.dataset.value);
-            reviewOverallPicker.querySelectorAll(".star-btn").forEach((b) => {
-                b.classList.toggle("hover", Number(b.dataset.value) <= hoverVal);
-            });
-        });
-    });
-
-    reviewOverallPicker?.addEventListener("mouseleave", () => {
-        reviewOverallPicker.querySelectorAll(".star-btn").forEach((b) => {
-            b.classList.remove("hover");
-        });
-    });
-
-    reviewDifficultyPicker?.querySelectorAll(".scale-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            selectedDifficulty = Number(btn.dataset.value);
-            updateScalePicker(reviewDifficultyPicker, selectedDifficulty);
-        });
-    });
-
-    reviewUsefulnessPicker?.querySelectorAll(".scale-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            selectedUsefulness = Number(btn.dataset.value);
-            updateScalePicker(reviewUsefulnessPicker, selectedUsefulness);
-        });
-    });
-
-    reviewForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        setReviewFormStatus("");
-
-        const professorId = Number(reviewProfessorSelect?.value);
-        if (!Number.isInteger(professorId) || professorId <= 0) {
-            setReviewFormStatus("Please select a professor.", "error");
-            return;
-        }
-
-        const season = reviewSemesterSeason?.value || "";
-        const year = reviewSemesterYear?.value.trim() || "";
-        const semester = `${season} ${year}`;
-        if (!/^(Spring|Fall|Summer) [1-9][0-9]{3}$/.test(semester)) {
-            setReviewFormStatus("Please enter a valid 4-digit semester year.", "error");
-            return;
-        }
-
-        if (selectedOverall < 1 || selectedOverall > 5) {
-            setReviewFormStatus("Please select an overall star rating (1–5).", "error");
-            return;
-        }
-
-        if (selectedDifficulty < 1 || selectedDifficulty > 5) {
-            setReviewFormStatus("Please select a difficulty score (1–5).", "error");
-            return;
-        }
-
-        if (selectedUsefulness < 1 || selectedUsefulness > 5) {
-            setReviewFormStatus("Please select a usefulness score (1–5).", "error");
-            return;
-        }
-
-        const rawTime = reviewTimeCommitment?.value.trim() ?? "";
-        let timeCommitment = null;
-        if (rawTime !== "") {
-            const parsedTime = Number(rawTime);
-            if (!Number.isFinite(parsedTime) || parsedTime < 0) {
-                setReviewFormStatus(
-                    "Weekly time commitment must be a valid non-negative number.",
-                    "error"
-                );
-                return;
-            }
-            timeCommitment = parsedTime;
-        }
-
-        const trimmedText = reviewText?.value.trim() ?? "";
-        const payload = {
-            course_id: Number(courseId),
-            professor_id: professorId,
-            overall_rating: selectedOverall,
-            difficulty: selectedDifficulty,
-            usefulness: selectedUsefulness,
-            time_commitment: timeCommitment,
-            semester,
-            textbook_used: Boolean(reviewTextbook?.checked),
-            grade: reviewGrade?.value || null,
-            review_text: trimmedText.length > 0 ? trimmedText : null,
-        };
-
-        const isEditing = editingReviewId != null;
-        try {
-            if (reviewSubmitBtn) {
-                reviewSubmitBtn.disabled = true;
-                reviewSubmitBtn.textContent = isEditing ? "Saving..." : "Submitting...";
-            }
-
-            const endpoint = isEditing ? `${API_URL}/reviews/${editingReviewId}` : `${API_URL}/reviews`;
-            const response = await fetch(endpoint, {
-                method: isEditing ? "PATCH" : "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
-
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || (isEditing ? "Failed to update review." : "Failed to submit review."));
-            }
-
-            closeReviewModal();
-            await loadCoursePage();
-            window.dispatchEvent(new CustomEvent("course-review-submitted"));
-        } catch (error) {
-            console.error(isEditing ? "Failed to update review:" : "Failed to submit review:", error);
-            setReviewFormStatus(error.message || (isEditing ? "Failed to update review." : "Failed to submit review."), "error");
-            if (reviewSubmitBtn) {
-                reviewSubmitBtn.disabled = false;
-                reviewSubmitBtn.textContent = isEditing ? "Save Changes" : "Submit Review";
-            }
-        }
-    });
-}
-
-initReviewModal();

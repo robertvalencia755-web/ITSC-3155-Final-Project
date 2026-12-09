@@ -568,3 +568,38 @@ main {
         flex-direction: column;
     }
 }
+
+
+/* Sprint: statistics and professor details precede a full-width review list. */
+.course-statistics,
+.professor-section,
+.reviews-section {
+    background: #ffffff;
+    padding: 22px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+.course-statistics { margin-top: 0; }
+.reviews-section { margin-top: 0; }
+.reviews-section #reviews-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.review-meta { margin-bottom: 8px !important; }
+.delete-review-button {
+    margin-top: 12px;
+    padding: 8px 12px;
+    border: 1px solid #a52828;
+    border-radius: 5px;
+    color: #a52828;
+    background: white;
+    cursor: pointer;
+    font: inherit;
+}
+.delete-review-button:hover { background: #fff0f0; }
+.delete-review-button:disabled { opacity: .6; cursor: wait; }
+.review-button {
+    display: inline-block;
+    text-decoration: none;
+}

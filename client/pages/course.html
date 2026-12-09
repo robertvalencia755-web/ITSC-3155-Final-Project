@@ -1,207 +1,46 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CourseLens - Course Page</title>
     <link rel="stylesheet" href="/assets/css/course.css">
     <link rel="stylesheet" href="/assets/css/header.css">
 </head>
-
 <body>
-
     <header data-site-header>
-        <img src="../assets/images/FInal CourseLen Logo Design.png" alt="CourseLens Logo">
-
-        <nav>
-            <a href="../index.html">Home</a>
-            <a href="/pages/catalogue.html">Catalogue</a>
-            <a href="profile.html">Profile</a>
-        </nav>
+        <a href="/"><img src="../assets/images/FInal CourseLen Logo Design.png" alt="CourseLens Logo"></a>
+        <nav><a href="/">Home</a><a href="/pages/catalogue.html">Catalogue</a><a href="/pages/profile.html">Profile</a></nav>
     </header>
-
     <main>
-
         <section class="course-info">
             <div>
                 <p class="department" id="course-department">Loading department...</p>
                 <h1 id="course-name">Loading course...</h1>
                 <p class="course-code" id="course-code"></p>
             </div>
-
-            <button id="save-course" class="save-button" aria-pressed="false">
-                ☆ Save Course
-            </button>
+            <button id="save-course" class="save-button" aria-pressed="false">☆ Save Course</button>
         </section>
 
-        <div class="course-layout">
+        <section class="rating-section course-statistics">
+            <div class="section-heading"><h2>Course Statistics</h2><p>Student feedback at a glance</p></div>
+            <div id="course-stats"><p>Loading statistics...</p></div>
+        </section>
 
-            <section class="rating-section">
-                <div class="section-heading">
-                    <h2>Course Statistics</h2>
-                    <p>Student feedback at a glance</p>
-                </div>
-
-                <div id="course-stats"></div>
-            </section>
-
-            <section class="professor-section">
-                <h2>Professor Information</h2>
-
-                <div id="professor-list">
-                    <p>Loading professors...</p>
-                </div>
-            </section>
-
-        </div>
+        <section class="professor-section">
+            <h2>Professor Information</h2>
+            <div id="professor-list"><p>Loading professors...</p></div>
+        </section>
 
         <section class="reviews-section">
             <div class="reviews-heading">
-                <div>
-                    <h2>Student Reviews</h2>
-                    <p>What students are saying</p>
-                </div>
-
-                <button class="review-button" id="write-review-btn" type="button">Write a Review</button>
+                <div><h2>Student Reviews</h2><p>What students are saying</p></div>
+                <a class="review-button" id="write-review-link" href="#">Write a Review</a>
             </div>
-
-            <div id="reviews-list">
-                <p>Loading reviews...</p>
-            </div>
+            <div id="reviews-list"><p>Loading reviews...</p></div>
         </section>
-
     </main>
-
-    <!-- Write a Review Modal -->
-    <div class="review-modal-backdrop" id="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
-        <div class="review-modal">
-            <div class="review-modal-header">
-                <h2 id="review-modal-title">Write a Review</h2>
-                <button type="button" class="review-modal-close" id="review-modal-close" aria-label="Close review form">&times;</button>
-            </div>
-
-            <form id="review-form" novalidate>
-                <div class="review-form-row">
-                    <div class="review-form-group">
-                        <label for="review-professor">Professor</label>
-                        <select id="review-professor" required>
-                            <option value="">Select a professor...</option>
-                        </select>
-                    </div>
-
-                    <div class="review-form-group">
-                        <label for="review-semester-season">Semester</label>
-                        <div class="semester-inputs">
-                            <select id="review-semester-season" required>
-                                <option value="Fall">Fall</option>
-                                <option value="Spring">Spring</option>
-                                <option value="Summer">Summer</option>
-                            </select>
-                            <input type="number" id="review-semester-year" min="2000" max="2099" value="2026" required aria-label="Semester year">
-                        </div>
-                    </div>
-                </div>
-
-                <div id="inline-prof-request" class="inline-prof-request" hidden>
-                    <p class="inline-prof-note">
-                        Don't see your professor listed for this course? Request to have them added for administrator review.
-                    </p>
-                    <div class="review-form-group">
-                        <label for="inline-prof-name">Professor Name</label>
-                        <input type="text" id="inline-prof-name" maxlength="150" placeholder="e.g., Dr. Ada Lovelace">
-                    </div>
-                    <div class="review-form-group">
-                        <label for="inline-prof-reason">Reason / Details (Optional)</label>
-                        <textarea id="inline-prof-reason" rows="2" maxlength="1000" placeholder="e.g., Teaching Fall 2026 section"></textarea>
-                    </div>
-                    <div class="review-form-status" id="inline-prof-status" role="alert"></div>
-                    <div class="review-modal-actions">
-                        <button type="button" class="review-cancel-btn" id="inline-prof-back-btn">Back to Review</button>
-                        <button type="button" class="review-submit-btn" id="inline-prof-submit-btn">Submit Professor Request</button>
-                    </div>
-                </div>
-
-                <div id="review-form-fields">
-                    <div class="review-form-group">
-                        <label>Overall Rating (1–5 Stars)</label>
-                    <div class="star-rating-picker" id="review-overall-picker" role="radiogroup" aria-label="Overall rating">
-                        <button type="button" class="star-btn" data-value="1" aria-label="1 star">★</button>
-                        <button type="button" class="star-btn" data-value="2" aria-label="2 stars">★</button>
-                        <button type="button" class="star-btn" data-value="3" aria-label="3 stars">★</button>
-                        <button type="button" class="star-btn" data-value="4" aria-label="4 stars">★</button>
-                        <button type="button" class="star-btn" data-value="5" aria-label="5 stars">★</button>
-                        <span class="picker-value-label" id="overall-rating-label">Select rating</span>
-                    </div>
-                </div>
-
-                <div class="review-form-row">
-                    <div class="review-form-group">
-                        <label>Difficulty (1 = Easy, 5 = Hard)</label>
-                        <div class="scale-picker" id="review-difficulty-picker" role="radiogroup" aria-label="Difficulty rating">
-                            <button type="button" class="scale-btn" data-value="1">1</button>
-                            <button type="button" class="scale-btn" data-value="2">2</button>
-                            <button type="button" class="scale-btn" data-value="3">3</button>
-                            <button type="button" class="scale-btn" data-value="4">4</button>
-                            <button type="button" class="scale-btn" data-value="5">5</button>
-                        </div>
-                    </div>
-
-                    <div class="review-form-group">
-                        <label>Usefulness (1 = Low, 5 = High)</label>
-                        <div class="scale-picker" id="review-usefulness-picker" role="radiogroup" aria-label="Usefulness rating">
-                            <button type="button" class="scale-btn" data-value="1">1</button>
-                            <button type="button" class="scale-btn" data-value="2">2</button>
-                            <button type="button" class="scale-btn" data-value="3">3</button>
-                            <button type="button" class="scale-btn" data-value="4">4</button>
-                            <button type="button" class="scale-btn" data-value="5">5</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="review-form-row">
-                    <div class="review-form-group">
-                        <label for="review-time-commitment">Weekly Time Commitment (hours)</label>
-                        <input type="number" id="review-time-commitment" min="0" max="168" step="0.5" placeholder="e.g. 5.5">
-                    </div>
-
-                    <div class="review-form-group">
-                        <label for="review-grade">Grade Received (Optional)</label>
-                        <select id="review-grade">
-                            <option value="">Prefer not to say</option>
-                            <option value="A">A</option>
-                            <option value="B">B</option>
-                            <option value="C">C</option>
-                            <option value="D">D</option>
-                            <option value="F">F</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="review-form-group review-checkbox-group">
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="review-textbook">
-                        <span>Textbook was required / used</span>
-                    </label>
-                </div>
-
-                <div class="review-form-group">
-                    <label for="review-text">Written Review</label>
-                    <textarea id="review-text" rows="4" placeholder="Share your thoughts on the workload, exams, and teaching style..."></textarea>
-                </div>
-
-                <div class="review-form-status" id="review-form-status" role="alert"></div>
-
-                <div class="review-modal-actions" id="review-main-actions">
-                    <button type="button" class="review-cancel-btn" id="review-cancel-btn">Cancel</button>
-                    <button type="submit" class="review-submit-btn" id="review-submit-btn">Submit Review</button>
-                </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <script type="module" src="/assets/js/header.js"></script>
-    <script type="module" src="/assets/js/course-stats.jsx"></script>
     <script type="module" src="/assets/js/course-page.js"></script>
-
 </body>
 </html>

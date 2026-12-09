@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CourseLens - Write a Review</title>
+    <link rel="stylesheet" href="/assets/css/header.css">
+    <link rel="stylesheet" href="/assets/css/write-review.css">
+</head>
+<body>
+    <header data-site-header>
+        <a href="/"><img src="../assets/images/FInal CourseLen Logo Design.png" alt="CourseLens Logo"></a>
+        <nav><a href="/">Home</a><a href="/pages/catalogue.html">Catalogue</a><a href="/pages/profile.html">Profile</a></nav>
+    </header>
+    <main>
+        <section class="review-form-card">
+            <h1>Write a Review</h1>
+            <p>Share your experience with a course at UNC Charlotte.</p>
+            <form id="review-form">
+                <label for="course">Course</label>
+                <select id="course" required><option value="">Loading courses...</option></select>
+
+                <label for="professor">Professor</label>
+                <select id="professor" required disabled><option value="">Choose a course first</option></select>
+
+                <div class="field-grid">
+                    <div><label for="overall-rating">Overall rating (1–5)</label>
+                        <select id="overall-rating" required><option value="">Choose</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+                    <div><label for="difficulty">Difficulty (1–5)</label>
+                        <select id="difficulty" required><option value="">Choose</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+                    <div><label for="usefulness">Usefulness (1–5)</label>
+                        <select id="usefulness" required><option value="">Choose</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+                    <div><label for="grade">Grade received</label>
+                        <select id="grade"><option value="">Prefer not to say</option><option>A</option><option>B</option><option>C</option><option>D</option><option>F</option></select></div>
+                    <div><label for="semester">Semester (e.g. Fall 2026)</label><input id="semester" placeholder="Fall 2026" pattern="(Spring|Summer|Fall) [1-9][0-9]{3}" required></div>
+                    <div><label for="time-commitment">Hours per week</label><input id="time-commitment" type="number" min="0" step="0.5" placeholder="e.g. 6"></div>
+                    <div><label for="workload">Workload</label><select id="workload"><option value="">Not specified</option><option>Light</option><option>Moderate</option><option>Heavy</option></select></div>
+                    <div><label for="textbook-used">Was a textbook used?</label><select id="textbook-used" required><option value="">Choose</option><option value="true">Yes</option><option value="false">No</option></select></div>
+                </div>
+
+                <label for="skills">Skills learned (comma-separated)</label>
+                <input id="skills" placeholder="e.g. Java, teamwork, SQL">
+                <label for="review-text">Written review</label>
+                <textarea id="review-text" rows="6" maxlength="5000" placeholder="What should other students know?"></textarea>
+                <p id="form-message" role="status" aria-live="polite"></p>
+                <div class="form-actions">
+                    <a id="cancel-link" href="/pages/catalogue.html">Cancel</a>
+                    <button id="submit-review" type="submit">Submit Review</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script type="module" src="/assets/js/header.js"></script>
+    <script type="module" src="/assets/js/write-review.js"></script>
+</body>
+</html>
