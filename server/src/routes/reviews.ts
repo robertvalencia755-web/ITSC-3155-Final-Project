@@ -42,35 +42,58 @@ router.post('/', requireAuth, async (req, res) => {
   }
 
   try {
-    const section = await db
-      .selectFrom('professor_courses')
-      .selectAll()
-      .where('professor_id', '=', review.professor_id)
-      .where('course_id', '=', review.course_id as number)
-      .executeTakeFirst();
-    if (!section) {
-      res.status(400).json({ error: 'That professor does not teach that course' });
+    const [professor, course] = await Promise.all([
+      db
+        .selectFrom('professors')
+        .select('professor_id')
+        .where('professor_id', '=', review.professor_id as number)
+        .executeTakeFirst(),
+      db
+        .selectFrom('courses')
+        .select('course_id')
+        .where('course_id', '=', review.course_id as number)
+        .executeTakeFirst(),
+    ]);
+
+    if (!professor) {
+      res.status(400).json({ error: 'Professor not found' });
       return;
     }
 
-    const created = await db
-      .insertInto('reviews')
-      .values({
-        ...review,
-        course_id: review.course_id as number,
-        overall_rating: review.overall_rating as number,
-        difficulty: review.difficulty as number,
-        usefulness: review.usefulness as number,
-        grade: review.grade as string | null,
-        semester: normalizeSemester(review.semester as string),
-        textbook_used: review.textbook_used as boolean,
-        workload: review.workload as string | null,
-        skills: review.skills as string[] | null,
-        time_commitment: review.time_commitment as number | null,
-        review_text: review.review_text as string | null,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    if (!course) {
+      res.status(400).json({ error: 'Course not found' });
+      return;
+    }
+
+    const created = await db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto('professor_courses')
+        .values({
+          professor_id: review.professor_id as number,
+          course_id: review.course_id as number,
+        })
+        .onConflict((oc) => oc.columns(['professor_id', 'course_id']).doNothing())
+        .execute();
+
+      return trx
+        .insertInto('reviews')
+        .values({
+          ...review,
+          course_id: review.course_id as number,
+          overall_rating: review.overall_rating as number,
+          difficulty: review.difficulty as number,
+          usefulness: review.usefulness as number,
+          grade: review.grade as string | null,
+          semester: normalizeSemester(review.semester as string),
+          textbook_used: review.textbook_used as boolean,
+          workload: review.workload as string | null,
+          skills: review.skills as string[] | null,
+          time_commitment: review.time_commitment as number | null,
+          review_text: review.review_text as string | null,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+    });
 
     res.status(201).json(created);
   } catch (error) {

@@ -40,6 +40,7 @@ const inlineProfBackBtn = document.getElementById("inline-prof-back-btn");
 const inlineProfSubmitBtn = document.getElementById("inline-prof-submit-btn");
 
 let loadedCourse = null;
+let allProfessors = [];
 let selectedOverall = 0;
 let selectedDifficulty = 0;
 let selectedUsefulness = 0;
@@ -70,9 +71,10 @@ function showPageError(message) {
 // Fetch course information and reviews.
 async function loadCoursePage() {
     try {
-        const [courseResponse, reviewsResponse] = await Promise.all([
+        const [courseResponse, reviewsResponse, professorsResponse] = await Promise.all([
             fetch(`${API_URL}/courses/${courseId}`),
-            fetch(`${API_URL}/courses/${courseId}/reviews`)
+            fetch(`${API_URL}/courses/${courseId}/reviews`),
+            fetch(`${API_URL}/professors`)
         ]);
 
         if (!courseResponse.ok) {
@@ -89,6 +91,7 @@ async function loadCoursePage() {
 
         const course = await courseResponse.json();
         const reviews = await reviewsResponse.json();
+        allProfessors = professorsResponse.ok ? await professorsResponse.json() : (course.professors || []);
 
         loadedCourse = course;
 
@@ -348,13 +351,15 @@ function populateProfessorSelect(professors) {
     placeholder.textContent =
         professors && professors.length > 0
             ? "Select a professor..."
-            : "No professors listed for this course";
+            : "No professors available";
     reviewProfessorSelect.appendChild(placeholder);
 
     (professors || []).forEach((prof) => {
         const option = document.createElement("option");
         option.value = String(prof.professor_id);
-        option.textContent = prof.name;
+        option.textContent = prof.department_name
+            ? `${prof.name} (${prof.department_name})`
+            : prof.name;
         reviewProfessorSelect.appendChild(option);
     });
 
@@ -363,8 +368,9 @@ function populateProfessorSelect(professors) {
     requestOption.textContent = "+ Request a missing professor...";
     reviewProfessorSelect.appendChild(requestOption);
 
-    if (professors && professors.length === 1) {
-        reviewProfessorSelect.value = String(professors[0].professor_id);
+    const courseProfs = loadedCourse?.professors || [];
+    if (courseProfs.length === 1) {
+        reviewProfessorSelect.value = String(courseProfs[0].professor_id);
     }
 }
 
@@ -412,10 +418,11 @@ function resetReviewForm() {
 function openReviewModal() {
     if (!reviewModal) return;
     resetReviewForm();
-    populateProfessorSelect(loadedCourse?.professors || []);
-    if (!loadedCourse?.professors || loadedCourse.professors.length === 0) {
+    const profOptions = allProfessors.length > 0 ? allProfessors : (loadedCourse?.professors || []);
+    populateProfessorSelect(profOptions);
+    if (profOptions.length === 0) {
         setReviewFormStatus(
-            "No instructors are listed for this course yet. You can request a missing professor from the Professor dropdown above.",
+            "No professors exist yet. You can request a missing professor from the Professor dropdown above.",
             "error"
         );
         if (reviewSubmitBtn) reviewSubmitBtn.disabled = true;
