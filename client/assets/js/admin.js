@@ -1197,4 +1197,234 @@
       container.appendChild(table);
   }
 
+  // ── Create Course / Professor / Department Modal ───────────────────────────
+
+  const openAddCourseBtn = document.querySelector("#open-add-course-btn");
+  const openAddProfBtn = document.querySelector("#open-add-professor-btn");
+  const openAddDeptBtn = document.querySelector("#open-add-department-btn");
+
+  const createModal = document.querySelector("#create-catalogue-modal");
+  const createModalClose = document.querySelector("#create-modal-close");
+  const createModalCancel = document.querySelector("#create-modal-cancel");
+  const createModalTabs = document.querySelectorAll("[data-create-tab]");
+  const createForm = document.querySelector("#create-catalogue-form");
+  const createModalError = document.querySelector("#create-modal-error");
+  const createModalSubmit = document.querySelector("#create-modal-submit");
+
+  const createCourseFields = document.querySelector("#create-course-fields");
+  const createCourseDeptSelect = document.querySelector("#create-course-department");
+  const createCourseCodeInput = document.querySelector("#create-course-code");
+  const createCourseNameInput = document.querySelector("#create-course-name");
+
+  const createProfFields = document.querySelector("#create-professor-fields");
+  const createProfDeptSelect = document.querySelector("#create-prof-department");
+  const createProfNameInput = document.querySelector("#create-prof-name");
+
+  const createDeptFields = document.querySelector("#create-department-fields");
+  const createDeptNameInput = document.querySelector("#create-dept-name");
+
+  let activeCreateTab = "course";
+  let catalogueDepartments = [];
+
+  function setCreateModalError(message) {
+      if (!createModalError) return;
+      createModalError.textContent = message || "";
+      createModalError.hidden = !message;
+  }
+
+  function populateDeptSelect(selectEl) {
+      if (!selectEl) return;
+      const prevValue = selectEl.value;
+      selectEl.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Select a department...";
+      selectEl.appendChild(placeholder);
+
+      catalogueDepartments.forEach((dept) => {
+          const opt = document.createElement("option");
+          opt.value = String(dept.department_id);
+          opt.textContent = dept.department_name;
+          selectEl.appendChild(opt);
+      });
+
+      if (prevValue) {
+          selectEl.value = prevValue;
+      }
+  }
+
+  async function ensureDepartmentsLoaded() {
+      if (catalogueDepartments.length > 0) {
+          populateDeptSelect(createCourseDeptSelect);
+          populateDeptSelect(createProfDeptSelect);
+          return;
+      }
+      const res = await fetch(`${API_URL}/departments`);
+      if (!res.ok) {
+          throw new Error("Failed to load departments.");
+      }
+      catalogueDepartments = await res.json();
+      populateDeptSelect(createCourseDeptSelect);
+      populateDeptSelect(createProfDeptSelect);
+  }
+
+  function setCreateTab(tab) {
+      activeCreateTab = tab;
+      setCreateModalError("");
+
+      createModalTabs.forEach((btn) => {
+          const isMatch = btn.dataset.createTab === tab;
+          btn.classList.toggle("active", isMatch);
+          btn.setAttribute("aria-selected", String(isMatch));
+      });
+
+      if (createCourseFields) createCourseFields.hidden = tab !== "course";
+      if (createProfFields) createProfFields.hidden = tab !== "professor";
+      if (createDeptFields) createDeptFields.hidden = tab !== "department";
+
+      if (createModalSubmit) {
+          createModalSubmit.textContent =
+              tab === "course"
+                  ? "Add Course"
+                  : tab === "professor"
+                  ? "Add Professor"
+                  : "Add Department";
+      }
+  }
+
+  async function openCreateModal(initialTab) {
+      if (!createModal) return;
+      createForm?.reset();
+      setCreateTab(initialTab);
+      createModal.hidden = false;
+
+      if (initialTab !== "department") {
+          try {
+              await ensureDepartmentsLoaded();
+          } catch (err) {
+              setCreateModalError(err.message);
+          }
+      }
+
+      if (initialTab === "course") createCourseDeptSelect?.focus();
+      else if (initialTab === "professor") createProfDeptSelect?.focus();
+      else createDeptNameInput?.focus();
+  }
+
+  function closeCreateModal() {
+      if (!createModal) return;
+      createModal.hidden = true;
+      setCreateModalError("");
+  }
+
+  openAddCourseBtn?.addEventListener("click", () => openCreateModal("course"));
+  openAddProfBtn?.addEventListener("click", () => openCreateModal("professor"));
+  openAddDeptBtn?.addEventListener("click", () => openCreateModal("department"));
+
+  createModalClose?.addEventListener("click", closeCreateModal);
+  createModalCancel?.addEventListener("click", closeCreateModal);
+  createModal?.addEventListener("click", (e) => {
+      if (e.target === createModal) closeCreateModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && createModal && !createModal.hidden) {
+          closeCreateModal();
+      }
+  });
+
+  createModalTabs.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+          const tab = btn.dataset.createTab;
+          if (!tab) return;
+          setCreateTab(tab);
+          if (tab !== "department") {
+              try {
+                  await ensureDepartmentsLoaded();
+              } catch (err) {
+                  setCreateModalError(err.message);
+              }
+          }
+      });
+  });
+
+  createForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setCreateModalError("");
+
+      let endpoint = "";
+      let payload = {};
+      let successMessage = "";
+
+      if (activeCreateTab === "course") {
+          const departmentId = Number(createCourseDeptSelect?.value);
+          const courseCode = createCourseCodeInput?.value.trim() ?? "";
+          const courseName = createCourseNameInput?.value.trim() ?? "";
+          if (!departmentId || !courseCode || !courseName) {
+              setCreateModalError("Department, course code, and course name are required.");
+              return;
+          }
+          endpoint = `${API_URL}/courses`;
+          payload = { department_id: departmentId, course_code: courseCode, course_name: courseName };
+      } else if (activeCreateTab === "professor") {
+          const departmentId = Number(createProfDeptSelect?.value);
+          const name = createProfNameInput?.value.trim() ?? "";
+          if (!departmentId || name.length < 2) {
+              setCreateModalError("Department and a valid professor name (at least 2 characters) are required.");
+              return;
+          }
+          endpoint = `${API_URL}/professors`;
+          payload = { department_id: departmentId, name };
+      } else {
+          const departmentName = createDeptNameInput?.value.trim() ?? "";
+          if (departmentName.length < 2) {
+              setCreateModalError("Please enter a department name (at least 2 characters).");
+              return;
+          }
+          endpoint = `${API_URL}/departments`;
+          payload = { department_name: departmentName };
+      }
+
+      if (createModalSubmit) {
+          createModalSubmit.disabled = true;
+          createModalSubmit.textContent = "Adding...";
+      }
+
+      try {
+          const res = await fetch(endpoint, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+              throw new Error(data.error || "Failed to create entry.");
+          }
+
+          if (activeCreateTab === "course") {
+              successMessage = `Course "${data.course_code} — ${data.course_name}" added to the catalogue.`;
+          } else if (activeCreateTab === "professor") {
+              successMessage = `Professor "${data.name}" added to ${data.department_name || "the catalogue"}.`;
+          } else {
+              catalogueDepartments = [...catalogueDepartments, data].sort((a, b) =>
+                  a.department_name.localeCompare(b.department_name)
+              );
+              populateDeptSelect(createCourseDeptSelect);
+              populateDeptSelect(createProfDeptSelect);
+              successMessage = `Department "${data.department_name}" added to the catalogue.`;
+          }
+
+          closeCreateModal();
+          showFeedback(successMessage);
+      } catch (err) {
+          setCreateModalError(err.message || "Failed to create entry.");
+      } finally {
+          if (createModalSubmit) {
+              createModalSubmit.disabled = false;
+              setCreateTab(activeCreateTab);
+          }
+      }
+  });
+
   initializeAdmin();

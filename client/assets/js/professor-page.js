@@ -1,5 +1,6 @@
 
 import { API_URL, clearLegacySavedStorage, getCurrentUser, savedProfessorsKey } from "./session.js";
+import { attachInlineEdit } from "./inline-edit.js";
 
 const professorId = new URLSearchParams(window.location.search).get("id");
 
@@ -10,6 +11,9 @@ const professorStats   = document.getElementById("professor-stats");
 const coursesList      = document.getElementById("courses-list");
 const coursesCount     = document.getElementById("courses-count");
 const favoriteBtn      = document.getElementById("favorite-btn");
+
+let loadedProfessor = null;
+let allDepartments = null;
 
 if (!professorId || !/^\d+$/.test(professorId)) {
     showPageError("Invalid or missing professor ID.");
@@ -29,7 +33,10 @@ function showPageError(message) {
 
 async function loadProfessorPage() {
     try {
-        const response = await fetch(`${API_URL}/professors/${professorId}`);
+        const [response, user] = await Promise.all([
+            fetch(`${API_URL}/professors/${professorId}`),
+            getCurrentUser()
+        ]);
 
         if (!response.ok) {
             throw new Error(
@@ -40,8 +47,12 @@ async function loadProfessorPage() {
         }
 
         const professor = await response.json();
+        loadedProfessor = professor;
 
         displayProfessorHeader(professor);
+        if (user?.is_admin) {
+            initProfessorAdminEditing();
+        }
         displayStats(professor);
         displayCourses(professor.courses);
 
@@ -50,6 +61,61 @@ async function loadProfessorPage() {
         console.error("Error loading professor page:", error);
         showPageError(error.message || "Unable to load professor.");
     }
+}
+
+async function getDepartmentOptions() {
+    if (!allDepartments) {
+        const res = await fetch(`${API_URL}/departments`);
+        if (!res.ok) {
+            throw new Error("Failed to load departments.");
+        }
+        allDepartments = await res.json();
+    }
+    return allDepartments.map((dept) => ({
+        value: dept.department_id,
+        label: dept.department_name,
+    }));
+}
+
+async function patchProfessor(payload) {
+    const response = await fetch(`${API_URL}/professors/${professorId}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.error || "Failed to update professor.");
+    }
+    loadedProfessor = { ...loadedProfessor, ...data };
+    displayProfessorHeader(loadedProfessor);
+    document.title = `CourseLens - ${loadedProfessor.name}`;
+}
+
+function initProfessorAdminEditing() {
+    attachInlineEdit({
+        element: professorDept,
+        type: "select",
+        ariaLabel: "Edit professor department",
+        getValue: () => loadedProfessor?.department_id ?? "",
+        getOptions: getDepartmentOptions,
+        onSave: async (value) => {
+            await patchProfessor({ department_id: Number(value) });
+        },
+    });
+
+    attachInlineEdit({
+        element: professorName,
+        type: "text",
+        ariaLabel: "Edit professor name",
+        placeholder: "Professor name",
+        maxLength: 150,
+        getValue: () => loadedProfessor?.name ?? "",
+        onSave: async (value) => {
+            await patchProfessor({ name: value });
+        },
+    });
 }
 
 // Header: avatar initial, name, department

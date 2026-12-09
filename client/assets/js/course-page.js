@@ -1,6 +1,7 @@
 
 import { API_URL, clearLegacySavedStorage, getCurrentUser, savedCoursesKey } from "./session.js";
 import { showVerifiedBadge } from "./verified-badge.js";
+import { attachInlineEdit, createAdminDeleteReviewControl } from "./inline-edit.js";
 
 const courseId = new URLSearchParams(window.location.search).get("id");
 
@@ -40,6 +41,8 @@ const inlineProfBackBtn = document.getElementById("inline-prof-back-btn");
 const inlineProfSubmitBtn = document.getElementById("inline-prof-submit-btn");
 
 let loadedCourse = null;
+let currentUser = null;
+let allDepartments = null;
 let allProfessors = [];
 let selectedOverall = 0;
 let selectedDifficulty = 0;
@@ -71,11 +74,14 @@ function showPageError(message) {
 // Fetch course information and reviews.
 async function loadCoursePage() {
     try {
-        const [courseResponse, reviewsResponse, professorsResponse] = await Promise.all([
+        const [courseResponse, reviewsResponse, professorsResponse, user] = await Promise.all([
             fetch(`${API_URL}/courses/${courseId}`),
             fetch(`${API_URL}/courses/${courseId}/reviews`),
-            fetch(`${API_URL}/professors`)
+            fetch(`${API_URL}/professors`),
+            getCurrentUser()
         ]);
+
+        currentUser = user;
 
         if (!courseResponse.ok) {
             throw new Error(
@@ -96,6 +102,9 @@ async function loadCoursePage() {
         loadedCourse = course;
 
         displayCourseInformation(course);
+        if (currentUser?.is_admin) {
+            initCourseAdminEditing();
+        }
         displayProfessors(course.professors);
         displayReviews(reviews);
 
@@ -109,6 +118,73 @@ async function loadCoursePage() {
         professorList.textContent = error.message;
         reviewsList.textContent = error.message;
     }
+}
+
+async function getDepartmentOptions() {
+    if (!allDepartments) {
+        const res = await fetch(`${API_URL}/departments`);
+        if (!res.ok) {
+            throw new Error("Failed to load departments.");
+        }
+        allDepartments = await res.json();
+    }
+    return allDepartments.map((dept) => ({
+        value: dept.department_id,
+        label: dept.department_name,
+    }));
+}
+
+async function patchCourse(payload) {
+    const response = await fetch(`${API_URL}/courses/${courseId}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.error || "Failed to update course.");
+    }
+    loadedCourse = { ...loadedCourse, ...data };
+    displayCourseInformation(loadedCourse);
+    document.title = `CourseLens - ${loadedCourse.course_code}`;
+}
+
+function initCourseAdminEditing() {
+    attachInlineEdit({
+        element: courseDepartment,
+        type: "select",
+        ariaLabel: "Edit course department",
+        getValue: () => loadedCourse?.department_id ?? "",
+        getOptions: getDepartmentOptions,
+        onSave: async (value) => {
+            await patchCourse({ department_id: Number(value) });
+        },
+    });
+
+    attachInlineEdit({
+        element: courseName,
+        type: "text",
+        ariaLabel: "Edit course name",
+        placeholder: "Course name",
+        maxLength: 200,
+        getValue: () => loadedCourse?.course_name ?? "",
+        onSave: async (value) => {
+            await patchCourse({ course_name: value });
+        },
+    });
+
+    attachInlineEdit({
+        element: courseCode,
+        type: "text",
+        ariaLabel: "Edit course code",
+        placeholder: "e.g. ITSC 3155",
+        maxLength: 30,
+        getValue: () => loadedCourse?.course_code ?? "",
+        onSave: async (value) => {
+            await patchCourse({ course_code: value });
+        },
+    });
 }
 
 // Display the course name, code, and department.
@@ -191,7 +267,40 @@ function displayReviews(reviews) {
                 ? "No rating"
                 : `${formatStars(review.overall_rating)} (${review.overall_rating}/5)`;
 
-        header.append(heading, starsEl);
+        let deleteErrorEl = null;
+        if (currentUser?.is_admin && review.review_id != null) {
+            const headerActions = document.createElement("div");
+            headerActions.className = "review-header-actions";
+            deleteErrorEl = document.createElement("p");
+            deleteErrorEl.className = "review-delete-error";
+            deleteErrorEl.setAttribute("role", "alert");
+            deleteErrorEl.hidden = true;
+
+            const deleteControl = createAdminDeleteReviewControl({
+                onDelete: async () => {
+                    deleteErrorEl.hidden = true;
+                    const response = await fetch(`${API_URL}/reviews/${review.review_id}`, {
+                        method: "DELETE",
+                        credentials: "include",
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw new Error(data.error || "Failed to delete review.");
+                    }
+                    await loadCoursePage();
+                    window.dispatchEvent(new CustomEvent("course-review-submitted"));
+                },
+                onError: (message) => {
+                    deleteErrorEl.textContent = message;
+                    deleteErrorEl.hidden = false;
+                },
+            });
+
+            headerActions.append(starsEl, deleteControl);
+            header.append(heading, headerActions);
+        } else {
+            header.append(heading, starsEl);
+        }
 
         const meta = document.createElement("p");
         meta.className = "review-meta";
@@ -229,6 +338,9 @@ function displayReviews(reviews) {
             review.review_text || "No written comment provided.";
 
         reviewElement.append(header, meta, metrics, reviewText);
+        if (deleteErrorEl) {
+            reviewElement.appendChild(deleteErrorEl);
+        }
         reviewsList.appendChild(reviewElement);
     });
 }

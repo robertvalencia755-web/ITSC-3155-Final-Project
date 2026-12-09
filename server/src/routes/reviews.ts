@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { db } from '../db/database.js';
 import { isValidID, validateReview } from '../Validation/reviewValidation.js';
-import { requireAuth } from '../auth/session.js';
+import { requireAdmin, requireAuth } from '../auth/session.js';
+import { parseId } from './helpers.js';
 
 const router = Router();
 
@@ -101,6 +102,37 @@ router.post('/', requireAuth, async (req, res) => {
     res.status(500).json({
       error: 'Failed to create review',
     });
+  }
+});
+
+// DELETE /api/reviews/:id
+// Admin-only: delete a review by ID.
+router.delete('/:id', requireAdmin, async (req, res) => {
+  const reviewId = parseId(req.params.id);
+  if (!reviewId) {
+    res.status(400).json({ error: 'Review ID must be a positive integer' });
+    return;
+  }
+
+  try {
+    const deleted = await db
+      .deleteFrom('reviews')
+      .where('review_id', '=', reviewId)
+      .returning(['review_id', 'course_id', 'professor_id'])
+      .executeTakeFirst();
+
+    if (!deleted) {
+      res.status(404).json({ error: 'Review not found' });
+      return;
+    }
+
+    res.json({
+      message: 'Review deleted successfully',
+      review: deleted,
+    });
+  } catch (error) {
+    console.error('Failed to delete review:', error);
+    res.status(500).json({ error: 'Failed to delete review' });
   }
 });
 

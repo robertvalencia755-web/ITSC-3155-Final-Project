@@ -656,6 +656,7 @@
 }
 
 .admin-form-group input,
+.admin-form-group select,
 .admin-form-group textarea {
     width: 100%;
     padding: 10px 12px;
@@ -664,12 +665,26 @@
     font-family: inherit;
     font-size: 14px;
     color: #333333;
+    background-color: #ffffff;
 }
 
 .admin-form-group input:focus,
+.admin-form-group select:focus,
 .admin-form-group textarea:focus {
     outline: none;
     border-color: #005035;
+}
+
+.admin-quick-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.create-modal-tabs {
+    margin-bottom: 16px;
 }
 
 .admin-modal-error {

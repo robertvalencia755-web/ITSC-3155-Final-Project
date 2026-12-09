@@ -1,0 +1,177 @@
+.editable-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-edit-pencil-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #005035;
+    cursor: pointer;
+    padding: 4px;
+    opacity: 0.72;
+    transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-edit-pencil-btn:hover,
+.admin-edit-pencil-btn:focus-visible {
+    opacity: 1;
+    background-color: #e3eee9;
+    border-color: #b7d6c8;
+    outline: none;
+}
+
+.admin-edit-pencil-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2.1;
+}
+
+.inline-edit-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 2px 0;
+}
+
+.inline-edit-input,
+.inline-edit-select {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 6px 10px;
+    border: 1px solid #005035;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #222222;
+    min-width: 220px;
+}
+
+.inline-edit-input:focus,
+.inline-edit-select:focus {
+    outline: 2px solid rgba(0, 80, 53, 0.2);
+}
+
+.inline-edit-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    padding: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.inline-edit-action-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.inline-edit-save-btn {
+    background-color: #005035;
+    color: #ffffff;
+}
+
+.inline-edit-save-btn:hover:not(:disabled) {
+    background-color: #003b27;
+}
+
+.inline-edit-cancel-btn {
+    background-color: #f4f6f5;
+    color: #444444;
+    border-color: #d0d7d4;
+}
+
+.inline-edit-cancel-btn:hover:not(:disabled) {
+    background-color: #e5e9e7;
+}
+
+.inline-edit-action-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.inline-edit-error {
+    color: #b42318;
+    font-size: 12px;
+    font-weight: 600;
+    width: 100%;
+}
+
+/* Admin review delete controls */
+.review-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.review-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    color: #b42318;
+    border: 1px solid #f0c2be;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.review-delete-btn:hover:not(:disabled) {
+    background-color: #fef3f2;
+    border-color: #b42318;
+}
+
+.review-delete-btn svg {
+    width: 13px;
+    height: 13px;
+}
+
+.review-delete-confirm {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.review-delete-confirm-btn {
+    background-color: #b42318;
+    color: #ffffff;
+    border: none;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.review-delete-confirm-btn:hover:not(:disabled) {
+    background-color: #912018;
+}
+
+.review-delete-cancel-btn {
+    background-color: #f4f6f5;
+    color: #444444;
+    border: 1px solid #d0d7d4;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.review-delete-error {
+    color: #b42318;
+    font-size: 12px;
+    margin-top: 6px;
+}
