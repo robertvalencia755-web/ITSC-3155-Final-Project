@@ -10,12 +10,24 @@
   const totalRequests = document.querySelector("#total-requests");
   const feedback = document.querySelector("#admin-feedback");
 
-  const filterButtons = document.querySelectorAll("[data-status-filter]");
   const pendingCountPill =
   document.querySelector("#pending-requests-count");
   const feedbackBox = document.querySelector("#admin-requests-feedback");
   const requestsContainer =
   document.querySelector("#course-requests-container");
+
+  const seeAllUsersBtn = document.querySelector("#see-all-users");
+  const seeAllCourseRequestsBtn = document.querySelector("#see-all-course-requests");
+  const seeAllProfRequestsBtn = document.querySelector("#see-all-prof-requests");
+
+  const seeAllModal = document.querySelector("#see-all-modal");
+  const seeAllModalTitle = document.querySelector("#see-all-modal-title");
+  const seeAllModalSubtitle = document.querySelector("#see-all-modal-subtitle");
+  const seeAllModalClose = document.querySelector("#see-all-modal-close");
+  const seeAllFilterToolbar = document.querySelector("#see-all-filter-toolbar");
+  const seeAllFilterButtons = document.querySelectorAll("[data-see-all-filter]");
+  const seeAllModalFeedback = document.querySelector("#see-all-modal-feedback");
+  const seeAllModalBody = document.querySelector("#see-all-modal-body");
 
   const approveModal = document.querySelector("#approve-request-modal");
   const approveModalClose = document.querySelector("#approve-modal-close");
@@ -40,11 +52,26 @@
   const rejectModalError = document.querySelector("#reject-modal-error");
   const rejectSubmitBtn = document.querySelector("#reject-modal-submit");
 
+  const PREVIEW_LIMIT = 4;
+
   let currentAdminId = null;
   let busy = false;
-  let currentFilter = "all";
+  let allUsers = [];
+  let allCourseRequests = [];
+  let allProfessorRequests = [];
+  let activeSeeAllType = null;
+  let seeAllFilter = "all";
   let activeApproveRequest = null;
   let activeRejectRequest = null;
+
+  function sortByMostRecent(items, idField) {
+      return [...items].sort((a, b) => {
+          const timeA = a?.created_at ? new Date(a.created_at).getTime() : 0;
+          const timeB = b?.created_at ? new Date(b.created_at).getTime() : 0;
+          if (timeB !== timeA) return timeB - timeA;
+          return (b?.[idField] ?? 0) - (a?.[idField] ?? 0);
+      });
+  }
 
   // Make authenticated administrator requests.
   async function adminRequest(path, method = "GET") {
@@ -90,20 +117,31 @@
       feedback.textContent = message;
       feedback.classList.toggle("error", isError);
       feedback.hidden = false;
+      if (activeSeeAllType === "users" && seeAllModalFeedback) {
+          seeAllModalFeedback.textContent = message;
+          seeAllModalFeedback.className = `admin-feedback ${isError ? "error" : "success"}`;
+          seeAllModalFeedback.hidden = false;
+      }
   }
 
   // Display success or error feedback for course requests.
   function showRequestFeedback(message, type) {
-      if (!feedbackBox) return;
-      feedbackBox.textContent = message;
-      feedbackBox.className = `admin-feedback ${type}`;
-      feedbackBox.hidden = false;
+      if (feedbackBox) {
+          feedbackBox.textContent = message;
+          feedbackBox.className = `admin-feedback ${type}`;
+          feedbackBox.hidden = false;
+      }
+      if (activeSeeAllType === "course-requests" && seeAllModalFeedback) {
+          seeAllModalFeedback.textContent = message;
+          seeAllModalFeedback.className = `admin-feedback ${type}`;
+          seeAllModalFeedback.hidden = false;
+      }
   }
 
-  function clearRequestFeedback() {
-      if (!feedbackBox) return;
-      feedbackBox.textContent = "";
-      feedbackBox.hidden = true;
+  function clearSeeAllFeedback() {
+      if (!seeAllModalFeedback) return;
+      seeAllModalFeedback.textContent = "";
+      seeAllModalFeedback.hidden = true;
   }
 
   function formatDate(isoString) {
@@ -167,100 +205,140 @@
       table.replaceChildren(row);
   }
 
-  // Retrieve and display all users.
+  function renderUsersRows(tbody, users) {
+      tbody.replaceChildren();
+
+      if (users.length === 0) {
+          showTableMessage(tbody, "No user accounts found.");
+          return;
+      }
+
+      users.forEach(user => {
+          const row = document.createElement("tr");
+
+          const username = user.user_id === currentAdminId
+              ? `${user.username} (You)`
+              : user.username;
+
+          row.appendChild(createCell(username));
+          row.appendChild(createCell(user.email));
+
+          const roleCell = document.createElement("td");
+
+          roleCell.appendChild(
+              createLabel(
+                  user.is_admin ? "Admin" : "User",
+                  user.is_admin ? "administrator" : ""
+              )
+          );
+
+          row.appendChild(roleCell);
+
+          const verificationCell = document.createElement("td");
+
+          verificationCell.appendChild(
+              createLabel(
+                  user.uncc_verified_at ? "Verified" : "Unverified",
+                  user.uncc_verified_at ? "verified" : ""
+              )
+          );
+
+          row.appendChild(verificationCell);
+
+          const actionCell = document.createElement("td");
+          const actions = document.createElement("div");
+
+          actions.className = "admin-actions";
+
+          if (user.is_admin || user.user_id === currentAdminId) {
+              const message = document.createElement("span");
+
+              message.className = "protected-account";
+              message.textContent = "Protected account";
+
+              actions.appendChild(message);
+          } else {
+              const promoteButton = createButton(
+                  "Promote to Admin",
+                  () => promoteUser(user)
+              );
+
+              const deleteButton = createButton(
+                  "Delete",
+                  () => deleteUser(user),
+                  "danger"
+              );
+
+              promoteButton.setAttribute(
+                  "aria-label",
+                  `Promote ${user.username} to administrator`
+              );
+
+              deleteButton.setAttribute(
+                  "aria-label",
+                  `Delete account for ${user.username}`
+              );
+
+              actions.append(promoteButton, deleteButton);
+          }
+
+          actionCell.appendChild(actions);
+          row.appendChild(actionCell);
+
+          tbody.appendChild(row);
+      });
+  }
+
+  function renderUsersTable(container, users) {
+      container.replaceChildren();
+
+      const tableWrap = document.createElement("div");
+      tableWrap.className = "table-container";
+      tableWrap.tabIndex = 0;
+      tableWrap.setAttribute("role", "region");
+      tableWrap.setAttribute("aria-label", "All user accounts");
+
+      const table = document.createElement("table");
+      table.className = "admin-table";
+
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["Username", "Email", "Role", "Verification", "Actions"].forEach((label) => {
+          const th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = label;
+          headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      const tbody = document.createElement("tbody");
+      renderUsersRows(tbody, users);
+
+      table.append(thead, tbody);
+      tableWrap.appendChild(table);
+      container.appendChild(tableWrap);
+  }
+
+  // Retrieve and display all users (limited to most recent 4 on main dashboard).
   async function loadUsers() {
       try {
           const users = await adminRequest("/users");
+          allUsers = sortByMostRecent(Array.isArray(users) ? users : [], "user_id");
 
-          totalUsers.textContent = users.length;
+          totalUsers.textContent = allUsers.length;
 
-          totalAdmins.textContent = users.filter(
+          totalAdmins.textContent = allUsers.filter(
               user => user.is_admin
           ).length;
 
-          usersList.replaceChildren();
+          renderUsersRows(usersList, allUsers.slice(0, PREVIEW_LIMIT));
 
-          if (users.length === 0) {
-              showTableMessage(usersList, "No user accounts found.");
-              return;
+          if (activeSeeAllType === "users") {
+              renderSeeAllModalBody();
           }
 
-          users.forEach(user => {
-              const row = document.createElement("tr");
-
-              const username = user.user_id === currentAdminId
-                  ? `${user.username} (You)`
-                  : user.username;
-
-              row.appendChild(createCell(username));
-              row.appendChild(createCell(user.email));
-
-              const roleCell = document.createElement("td");
-
-              roleCell.appendChild(
-                  createLabel(
-                      user.is_admin ? "Admin" : "User",
-                      user.is_admin ? "administrator" : ""
-                  )
-              );
-
-              row.appendChild(roleCell);
-
-              const verificationCell = document.createElement("td");
-
-              verificationCell.appendChild(
-                  createLabel(
-                      user.uncc_verified_at ? "Verified" : "Unverified",
-                      user.uncc_verified_at ? "verified" : ""
-                  )
-              );
-
-              row.appendChild(verificationCell);
-
-              const actionCell = document.createElement("td");
-              const actions = document.createElement("div");
-
-              actions.className = "admin-actions";
-
-              if (user.is_admin || user.user_id === currentAdminId) {
-                  const message = document.createElement("span");
-
-                  message.className = "protected-account";
-                  message.textContent = "Protected account";
-
-                  actions.appendChild(message);
-              } else {
-                  const promoteButton = createButton(
-                      "Promote to Admin",
-                      () => promoteUser(user)
-                  );
-
-                  const deleteButton = createButton(
-                      "Delete",
-                      () => deleteUser(user),
-                      "danger"
-                  );
-
-                  promoteButton.setAttribute(
-                      "aria-label",
-                      `Promote ${user.username} to administrator`
-                  );
-
-                  deleteButton.setAttribute(
-                      "aria-label",
-                      `Delete account for ${user.username}`
-                  );
-
-                  actions.append(promoteButton, deleteButton);
-              }
-
-              actionCell.appendChild(actions);
-              row.appendChild(actionCell);
-
-              usersList.appendChild(row);
-          });
-
       } catch (error) {
+          allUsers = [];
           totalUsers.textContent = "—";
           totalAdmins.textContent = "—";
 
@@ -349,36 +427,19 @@
       requestsContainer.appendChild(loading);
 
       try {
-          const [filteredRes, allPendingRes] = await Promise.all([
-              fetch(`${API_URL}/admin/course-requests?status=${encodeURIComponent(currentFilter)}`, {
-                  credentials: "include",
-              }),
-              currentFilter === "pending"
-                  ? Promise.resolve(null)
-                  :
-                  fetch(`${API_URL}/admin/course-requests?status=pending`, 
-                  {
-                        credentials: "include",
-                    }),
-          ]);
+          const response = await fetch(`${API_URL}/admin/course-requests?status=all`, {
+              credentials: "include",
+          });
 
-          if (!filteredRes.ok) {
-              const errData = await filteredRes.json().catch(() => ({}));
+          if (!response.ok) {
+              const errData = await response.json().catch(() => ({}));
               throw new Error(errData.error || "Unable to load course requests.");
           }
 
-          const requests = await filteredRes.json();
+          const requests = await response.json();
+          allCourseRequests = sortByMostRecent(Array.isArray(requests) ? requests : [], "request_id");
 
-          let pendingCount = 0;
-          if (currentFilter === "pending") {
-              pendingCount = requests.length;
-          } else if (allPendingRes && allPendingRes.ok) {
-              const pendingList = await allPendingRes.json();
-              pendingCount = pendingList.length;
-          } else {
-              pendingCount = requests.filter((r) => r.status ===
-              "Pending").length;
-          }
+          const pendingCount = allCourseRequests.filter((r) => r.status === "Pending").length;
 
           if (pendingCountPill) {
               pendingCountPill.textContent = `${pendingCount} Pending`;
@@ -387,9 +448,18 @@
               totalRequests.textContent = String(pendingCount);
           }
 
-          renderRequestsTable(requests);
+          renderRequestsTable(
+              requestsContainer,
+              allCourseRequests.slice(0, PREVIEW_LIMIT),
+              "No course requests have been submitted yet."
+          );
+
+          if (activeSeeAllType === "course-requests") {
+              renderSeeAllModalBody();
+          }
       } catch (error) {
           console.error("Failed to load course requests:", error);
+          allCourseRequests = [];
           if (totalRequests) {
               totalRequests.textContent = "—";
           }
@@ -401,17 +471,14 @@
       }
   }
 
-  function renderRequestsTable(requests) {
-      requestsContainer.replaceChildren();
+  function renderRequestsTable(container, requests, emptyMessage = "No course requests found.") {
+      container.replaceChildren();
 
       if (!Array.isArray(requests) || requests.length === 0) {
           const empty = document.createElement("p");
           empty.className = "empty-requests-state";
-          empty.textContent =
-              currentFilter === "all"
-                  ? "No course requests have been submitted yet."
-                  : `No ${currentFilter} course requests found.`;
-          requestsContainer.appendChild(empty);
+          empty.textContent = emptyMessage;
+          container.appendChild(empty);
           return;
       }
 
@@ -575,7 +642,7 @@
       });
 
       table.append(thead, tbody);
-      requestsContainer.appendChild(table);
+      container.appendChild(table);
   }
 
   // ── Approve Modal ────────────────────────────────────────────────────────────
@@ -817,21 +884,118 @@
 
   document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-          if (approveModal && !approveModal.hidden) closeApproveModal();
-          if (rejectModal && !rejectModal.hidden) closeRejectModal();
+          if (approveModal && !approveModal.hidden) {
+              closeApproveModal();
+              return;
+          }
+          if (rejectModal && !rejectModal.hidden) {
+              closeRejectModal();
+              return;
+          }
+          if (seeAllModal && !seeAllModal.hidden) {
+              closeSeeAllModal();
+          }
       }
   });
 
-  filterButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-          const nextFilter = btn.dataset.statusFilter || "all";
-          if (nextFilter === currentFilter) return;
+  // ── See All Popup Modal ───────────────────────────────────────────────────────
 
-          currentFilter = nextFilter;
-          filterButtons.forEach((b) => b.classList.toggle("active", b ===
-          btn));
-          clearRequestFeedback();
-          loadCourseRequests();
+  function filterByStatus(items, statusFilter) {
+      if (statusFilter === "all") return items;
+      return items.filter((item) => item.status?.toLowerCase() === statusFilter);
+  }
+
+  function renderSeeAllModalBody() {
+      if (!seeAllModalBody || !activeSeeAllType) return;
+
+      if (activeSeeAllType === "users") {
+          renderUsersTable(seeAllModalBody, allUsers);
+          return;
+      }
+
+      if (activeSeeAllType === "course-requests") {
+          const filtered = filterByStatus(allCourseRequests, seeAllFilter);
+          const emptyMsg = seeAllFilter === "all"
+              ? "No course requests have been submitted yet."
+              : `No ${seeAllFilter} course requests found.`;
+          renderRequestsTable(seeAllModalBody, filtered, emptyMsg);
+          return;
+      }
+
+      if (activeSeeAllType === "professor-requests") {
+          const filtered = filterByStatus(allProfessorRequests, seeAllFilter);
+          const emptyMsg = seeAllFilter === "all"
+              ? "No professor requests submitted yet."
+              : `No ${seeAllFilter} professor requests found.`;
+          renderProfessorRequestsTable(seeAllModalBody, filtered, emptyMsg);
+      }
+  }
+
+  function openSeeAllModal(type) {
+      if (!seeAllModal) return;
+
+      activeSeeAllType = type;
+      seeAllFilter = "all";
+      clearSeeAllFeedback();
+
+      seeAllFilterButtons.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.seeAllFilter === "all");
+      });
+
+      const showFilters = type !== "users";
+      if (seeAllFilterToolbar) {
+          seeAllFilterToolbar.hidden = !showFilters;
+      }
+
+      if (type === "users") {
+          if (seeAllModalTitle) seeAllModalTitle.textContent = "All Users";
+          if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All registered CourseLens accounts, most recent first.";
+      } else if (type === "course-requests") {
+          if (seeAllModalTitle) seeAllModalTitle.textContent = "All Course Requests";
+          if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All student-submitted course requests, most recent first.";
+      } else if (type === "professor-requests") {
+          if (seeAllModalTitle) seeAllModalTitle.textContent = "All Professor Requests";
+          if (seeAllModalSubtitle) seeAllModalSubtitle.textContent = "All student-submitted professor requests, most recent first.";
+      }
+
+      renderSeeAllModalBody();
+      seeAllModal.hidden = false;
+  }
+
+  function closeSeeAllModal() {
+      if (!seeAllModal) return;
+      seeAllModal.hidden = true;
+      activeSeeAllType = null;
+      clearSeeAllFeedback();
+  }
+
+  if (seeAllUsersBtn) {
+      seeAllUsersBtn.addEventListener("click", () => openSeeAllModal("users"));
+  }
+  if (seeAllCourseRequestsBtn) {
+      seeAllCourseRequestsBtn.addEventListener("click", () => openSeeAllModal("course-requests"));
+  }
+  if (seeAllProfRequestsBtn) {
+      seeAllProfRequestsBtn.addEventListener("click", () => openSeeAllModal("professor-requests"));
+  }
+  if (seeAllModalClose) {
+      seeAllModalClose.addEventListener("click", closeSeeAllModal);
+  }
+  if (seeAllModal) {
+      seeAllModal.addEventListener("click", (e) => {
+          if (e.target === seeAllModal) closeSeeAllModal();
+      });
+  }
+
+  seeAllFilterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+          const nextFilter = btn.dataset.seeAllFilter || "all";
+          if (nextFilter === seeAllFilter) return;
+
+          seeAllFilter = nextFilter;
+          seeAllFilterButtons.forEach((b) => b.classList.toggle("active", b === btn));
+          clearSeeAllFeedback();
+          renderSeeAllModalBody();
       });
   });
 
@@ -866,10 +1030,16 @@
   const profFeedbackBox = document.querySelector("#admin-prof-requests-feedback");
 
   function showProfRequestFeedback(message, type) {
-      if (!profFeedbackBox) return;
-      profFeedbackBox.textContent = message;
-      profFeedbackBox.className = `admin-feedback ${type}`;
-      profFeedbackBox.hidden = false;
+      if (profFeedbackBox) {
+          profFeedbackBox.textContent = message;
+          profFeedbackBox.className = `admin-feedback ${type}`;
+          profFeedbackBox.hidden = false;
+      }
+      if (activeSeeAllType === "professor-requests" && seeAllModalFeedback) {
+          seeAllModalFeedback.textContent = message;
+          seeAllModalFeedback.className = `admin-feedback ${type}`;
+          seeAllModalFeedback.hidden = false;
+      }
   }
 
   async function loadProfessorRequests() {
@@ -882,12 +1052,24 @@
               throw new Error("Failed to load professor requests.");
           }
           const requests = await response.json();
-          const pendingCount = requests.filter((r) => r.status === "Pending").length;
+          allProfessorRequests = sortByMostRecent(Array.isArray(requests) ? requests : [], "request_id");
+
+          const pendingCount = allProfessorRequests.filter((r) => r.status === "Pending").length;
           if (pendingProfRequestsCount) {
               pendingProfRequestsCount.textContent = `${pendingCount} Pending`;
           }
-          renderProfessorRequestsTable(requests);
+
+          renderProfessorRequestsTable(
+              profRequestsContainer,
+              allProfessorRequests.slice(0, PREVIEW_LIMIT),
+              "No professor requests submitted yet."
+          );
+
+          if (activeSeeAllType === "professor-requests") {
+              renderSeeAllModalBody();
+          }
       } catch (error) {
+          allProfessorRequests = [];
           profRequestsContainer.replaceChildren();
           const p = document.createElement("p");
           p.className = "empty-requests-state";
@@ -896,15 +1078,15 @@
       }
   }
 
-  function renderProfessorRequestsTable(requests) {
-      if (!profRequestsContainer) return;
-      profRequestsContainer.replaceChildren();
+  function renderProfessorRequestsTable(container, requests, emptyMessage = "No professor requests submitted yet.") {
+      if (!container) return;
+      container.replaceChildren();
 
       if (!requests || requests.length === 0) {
           const p = document.createElement("p");
           p.className = "empty-requests-state";
-          p.textContent = "No professor requests submitted yet.";
-          profRequestsContainer.appendChild(p);
+          p.textContent = emptyMessage;
+          container.appendChild(p);
           return;
       }
 
@@ -1012,7 +1194,7 @@
       });
 
       table.append(thead, tbody);
-      profRequestsContainer.appendChild(table);
+      container.appendChild(table);
   }
 
   initializeAdmin();

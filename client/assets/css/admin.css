@@ -79,6 +79,14 @@
     line-height: 1.5;
 }
 
+.panel-heading-actions,
+.requests-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 /* Management tables */
 
 .table-container {
@@ -568,6 +576,10 @@
     display: none;
 }
 
+.admin-see-all-backdrop {
+    z-index: 950;
+}
+
 .admin-modal-card {
     background: #ffffff;
     border-radius: 10px;
@@ -576,6 +588,25 @@
     max-width: 480px;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
     text-align: left;
+}
+
+.admin-see-all-card {
+    max-width: 1150px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.see-all-modal-subtitle {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.see-all-modal-body {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
 }
 
 .admin-modal-header {
