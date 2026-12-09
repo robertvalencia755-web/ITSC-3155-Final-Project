@@ -50,7 +50,7 @@ async function loadCoursePage() {
     try {
         const [courseResponse, reviewsResponse, user] = await Promise.all([
             fetch(`${API_URL}/courses/${courseId}`),
-            fetch(`${API_URL}/courses/${courseId}/reviews`),
+            fetch(`${API_URL}/courses/${courseId}/reviews`, { credentials: "include" }),
             getCurrentUser()
         ]);
 
@@ -303,9 +303,15 @@ function displayReviews(reviews) {
         heading.className = "review-author";
 
         const authorName = document.createElement("span");
-        authorName.textContent = review.username || "Anonymous student";
+        authorName.textContent = review.username || "anonymous";
         heading.appendChild(authorName);
         showVerifiedBadge(authorName, Boolean(review.uncc_verified));
+        if (review.is_anonymous && currentUser?.is_admin) {
+            const anonBadge = document.createElement("span");
+            anonBadge.className = "review-anonymous-badge";
+            anonBadge.textContent = "Anonymous";
+            heading.appendChild(anonBadge);
+        }
 
         const starsEl = document.createElement("span");
         starsEl.className = "review-stars";

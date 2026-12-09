@@ -31,3 +31,21 @@ export const reviewStats = [
     CASE r.grade WHEN 'A' THEN 4 WHEN 'B' THEN 3 WHEN 'C' THEN 2 WHEN 'D' THEN 1 WHEN 'F' THEN 0 END
   ), 2)::float8`.as('avg_grade_points'),
 ] as const;
+
+// Hides anonymous review authors from non-admins. Keeps user_id for the author
+// themselves so their own edit/delete controls still work without exposing it to others.
+export function sanitizeReviewForViewer<
+  T extends { is_anonymous?: boolean; user_id: number | null; username: string }
+>(review: T, viewer?: { user_id: number; is_admin: boolean }): T {
+  if (!review.is_anonymous || viewer?.is_admin) {
+    return review;
+  }
+
+  const isOwner = viewer?.user_id != null && review.user_id === viewer.user_id;
+
+  return {
+    ...review,
+    username: 'anonymous',
+    user_id: isOwner ? review.user_id : null,
+  };
+}

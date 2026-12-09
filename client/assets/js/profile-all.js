@@ -54,7 +54,9 @@ async function loadAllReviews() {
     if (!contentEl) return;
 
     try {
-        const response = await fetch(`${API_URL}/users/${userId}/reviews`);
+        const response = await fetch(`${API_URL}/users/${userId}/reviews`, {
+            credentials: "include"
+        });
         if (!response.ok) throw new Error(`Status ${response.status}`);
         const reviews = await response.json();
 

@@ -62,6 +62,11 @@ export function isValidTextbookUsed(textbook_used: unknown): textbook_used is bo
   return typeof textbook_used === 'boolean';
 }
 
+// Checks that is_anonymous is a boolean
+export function isValidIsAnonymous(is_anonymous: unknown): is_anonymous is boolean {
+  return typeof is_anonymous === 'boolean';
+}
+
 export function isValidTimeCommitment(
   time_commitment: unknown
 ): time_commitment is number | null {
@@ -90,6 +95,7 @@ export function validateReview(review: {
   textbook_used: unknown;
   time_commitment: unknown;
   review_text: unknown;
+  is_anonymous?: unknown;
 }): boolean {
   return (
     validateReviewRatings(review) &&
@@ -99,6 +105,7 @@ export function validateReview(review: {
     isValidSkills(review.skills) &&
     isValidTextbookUsed(review.textbook_used) &&
     isValidTimeCommitment(review.time_commitment) &&
-    isValidReviewText(review.review_text)
+    isValidReviewText(review.review_text) &&
+    (review.is_anonymous === undefined || isValidIsAnonymous(review.is_anonymous))
   );
 }
