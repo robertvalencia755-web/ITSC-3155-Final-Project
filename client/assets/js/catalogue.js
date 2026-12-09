@@ -14,6 +14,13 @@ const courseResultsSection = document.querySelector("#course-results-section");
 const coursesSubheading = document.querySelector("#courses-subheading");
 const resultsList = document.querySelector("#results-list");
 const resultsCount = document.querySelector("#results-count");
+const seeAllProfessorsBtn = document.querySelector("#see-all-professors-btn");
+const seeAllCoursesBtn = document.querySelector("#see-all-courses-btn");
+
+const INITIAL_DISPLAY_LIMIT = 6;
+let showAllProfessors = false;
+let showAllCourses = false;
+let lastResults = null;
 
 const professorsById = new Map();
 
@@ -166,8 +173,12 @@ async function searchCourses() {
     updateProfessorSpotlight();
 
     const query = searchInput.value.trim();
+    const isSearchEmpty = !query;
     const departmentId = departmentFilter.value;
     const professorFilterValue = professorFilter.value;
+
+    showAllProfessors = false;
+    showAllCourses = false;
 
     const isOnlyProfessors = professorFilterValue === "only";
     const isNoProfessors = professorFilterValue === "none";
@@ -197,6 +208,8 @@ async function searchCourses() {
     resultsList.replaceChildren();
     if (professorResultsList) professorResultsList.replaceChildren();
     if (resultsDivider) resultsDivider.hidden = true;
+    if (seeAllProfessorsBtn) seeAllProfessorsBtn.hidden = true;
+    if (seeAllCoursesBtn) seeAllCoursesBtn.hidden = true;
 
     try {
         const [courses, professors] = await Promise.all([
@@ -214,23 +227,29 @@ async function searchCourses() {
                 : Promise.resolve([])
         ]);
 
-        displayResults({
+        lastResults = {
             courses,
             professors,
             includeCourses,
             includeProfessors,
-            isOnlyProfessors
-        });
+            isOnlyProfessors,
+            isSearchEmpty
+        };
+
+        displayResults(lastResults);
 
     } catch (error) {
         console.error("Catalogue search failed:", error);
 
+        lastResults = null;
         resultsCount.textContent = "Unable to load results.";
 
         if (professorResultsSection) professorResultsSection.hidden = true;
         if (resultsDivider) resultsDivider.hidden = true;
         if (courseResultsSection) courseResultsSection.hidden = false;
         if (coursesSubheading) coursesSubheading.hidden = true;
+        if (seeAllProfessorsBtn) seeAllProfessorsBtn.hidden = true;
+        if (seeAllCoursesBtn) seeAllCoursesBtn.hidden = true;
 
         const message = document.createElement("p");
         message.className = "results-message";
@@ -270,9 +289,11 @@ function createProfessorCard(professor) {
 }
 
 // Display the matching professors and/or courses
-function displayResults({ courses, professors, includeCourses, includeProfessors, isOnlyProfessors }) {
+function displayResults({ courses, professors, includeCourses, includeProfessors, isOnlyProfessors, isSearchEmpty }) {
     resultsList.replaceChildren();
     if (professorResultsList) professorResultsList.replaceChildren();
+    if (seeAllProfessorsBtn) seeAllProfessorsBtn.hidden = true;
+    if (seeAllCoursesBtn) seeAllCoursesBtn.hidden = true;
 
     const showProfessorSection = includeProfessors && (professors.length > 0 || isOnlyProfessors);
     const showDivider = includeCourses && showProfessorSection;
@@ -304,9 +325,20 @@ function displayResults({ courses, professors, includeCourses, includeProfessors
                 message.textContent = "No professors found. Try different search criteria.";
                 professorResultsList.appendChild(message);
             } else {
-                professors.forEach((professor) => {
+                const shouldLimitProfessors =
+                    isSearchEmpty && !showAllProfessors && professors.length > INITIAL_DISPLAY_LIMIT;
+                const visibleProfessors = shouldLimitProfessors
+                    ? professors.slice(0, INITIAL_DISPLAY_LIMIT)
+                    : professors;
+
+                visibleProfessors.forEach((professor) => {
                     professorResultsList.appendChild(createProfessorCard(professor));
                 });
+
+                if (seeAllProfessorsBtn) {
+                    seeAllProfessorsBtn.hidden = !shouldLimitProfessors;
+                    seeAllProfessorsBtn.textContent = `See All Professors (${professors.length})`;
+                }
             }
         }
     }
@@ -336,7 +368,13 @@ function displayResults({ courses, professors, includeCourses, includeProfessors
         return;
     }
 
-    courses.forEach((course) => {
+    const shouldLimitCourses =
+        isSearchEmpty && !showAllCourses && courses.length > INITIAL_DISPLAY_LIMIT;
+    const visibleCourses = shouldLimitCourses
+        ? courses.slice(0, INITIAL_DISPLAY_LIMIT)
+        : courses;
+
+    visibleCourses.forEach((course) => {
         const card = document.createElement("a");
         card.className = "course-card";
         card.href = `/pages/course.html?id=${encodeURIComponent(course.course_id)}`;
@@ -363,7 +401,26 @@ function displayResults({ courses, professors, includeCourses, includeProfessors
         card.append(department, name, code, rating);
         resultsList.appendChild(card);
     });
+
+    if (seeAllCoursesBtn) {
+        seeAllCoursesBtn.hidden = !shouldLimitCourses;
+        seeAllCoursesBtn.textContent = `See All Courses (${courses.length})`;
+    }
 }
+
+seeAllProfessorsBtn?.addEventListener("click", () => {
+    showAllProfessors = true;
+    if (lastResults) {
+        displayResults(lastResults);
+    }
+});
+
+seeAllCoursesBtn?.addEventListener("click", () => {
+    showAllCourses = true;
+    if (lastResults) {
+        displayResults(lastResults);
+    }
+});
 
 // Update the professor spotlight and results when the professor filter changes
 professorFilter.addEventListener("change", () => {

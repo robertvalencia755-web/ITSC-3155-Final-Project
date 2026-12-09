@@ -448,6 +448,16 @@ main {
     gap: 12px;
 }
 
+.see-all-actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+}
+
+.see-all-btn[hidden] {
+    display: none;
+}
+
 /* Individual Course Cards */
 
 .course-card {
