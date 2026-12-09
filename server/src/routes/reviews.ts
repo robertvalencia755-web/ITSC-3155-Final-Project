@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db/database.js';
 import { isValidID, validateReview } from '../Validation/reviewValidation.js';
-import { requireAuth } from '../auth/session.js';
+import { requireAuth, requireAdmin } from '../auth/session.js';
 
 const router = Router();
 
@@ -78,6 +78,35 @@ router.post('/', requireAuth, async (req, res) => {
     res.status(500).json({
       error: 'Failed to create review',
     });
+  }
+});
+
+
+// DELETE /api/reviews/:id
+// Only administrators can moderate/remove reviews. The authorization check is server-side;
+// hiding the button in the browser is not a security boundary.
+router.delete('/:id', requireAdmin, async (req, res) => {
+  const reviewId = Number(req.params.id);
+  if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(reviewId) || reviewId <= 0) {
+    res.status(400).json({ error: 'Review ID must be a positive integer' });
+    return;
+  }
+
+  try {
+    const deleted = await db
+      .deleteFrom('reviews')
+      .where('review_id', '=', reviewId)
+      .returning('review_id')
+      .executeTakeFirst();
+
+    if (!deleted) {
+      res.status(404).json({ error: 'Review not found' });
+      return;
+    }
+    res.status(200).json({ message: 'Review deleted', review_id: deleted.review_id });
+  } catch (error) {
+    console.error('Failed to delete review:', error);
+    res.status(500).json({ error: 'Failed to delete review' });
   }
 });
 
