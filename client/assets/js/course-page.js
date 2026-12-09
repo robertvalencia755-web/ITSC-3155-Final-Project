@@ -30,6 +30,15 @@ const reviewText = document.getElementById("review-text");
 const reviewFormStatus = document.getElementById("review-form-status");
 const reviewSubmitBtn = document.getElementById("review-submit-btn");
 
+const REQUEST_PROFESSOR_VALUE = "__request_professor__";
+const reviewFormFields = document.getElementById("review-form-fields");
+const inlineProfRequest = document.getElementById("inline-prof-request");
+const inlineProfName = document.getElementById("inline-prof-name");
+const inlineProfReason = document.getElementById("inline-prof-reason");
+const inlineProfStatus = document.getElementById("inline-prof-status");
+const inlineProfBackBtn = document.getElementById("inline-prof-back-btn");
+const inlineProfSubmitBtn = document.getElementById("inline-prof-submit-btn");
+
 let loadedCourse = null;
 let selectedOverall = 0;
 let selectedDifficulty = 0;
@@ -349,8 +358,35 @@ function populateProfessorSelect(professors) {
         reviewProfessorSelect.appendChild(option);
     });
 
+    const requestOption = document.createElement("option");
+    requestOption.value = REQUEST_PROFESSOR_VALUE;
+    requestOption.textContent = "+ Request a missing professor...";
+    reviewProfessorSelect.appendChild(requestOption);
+
     if (professors && professors.length === 1) {
         reviewProfessorSelect.value = String(professors[0].professor_id);
+    }
+}
+
+function setInlineProfStatus(message, type = "") {
+    if (!inlineProfStatus) return;
+    inlineProfStatus.textContent = message;
+    inlineProfStatus.className = `review-form-status ${type}`.trim();
+}
+
+function toggleInlineProfessorRequest(show) {
+    if (inlineProfRequest) inlineProfRequest.hidden = !show;
+    if (reviewFormFields) reviewFormFields.hidden = show;
+    if (show) {
+        setInlineProfStatus("");
+        setReviewFormStatus("");
+        if (inlineProfSubmitBtn) {
+            inlineProfSubmitBtn.disabled = false;
+            inlineProfSubmitBtn.textContent = "Submit Professor Request";
+        }
+        inlineProfName?.focus();
+    } else if (reviewProfessorSelect?.value === REQUEST_PROFESSOR_VALUE) {
+        reviewProfessorSelect.value = "";
     }
 }
 
@@ -365,6 +401,8 @@ function resetReviewForm() {
     if (reviewSemesterSeason) reviewSemesterSeason.value = "Fall";
     if (reviewSemesterYear) reviewSemesterYear.value = String(new Date().getFullYear());
     setReviewFormStatus("");
+    setInlineProfStatus("");
+    toggleInlineProfessorRequest(false);
     if (reviewSubmitBtn) {
         reviewSubmitBtn.disabled = false;
         reviewSubmitBtn.textContent = "Submit Review";
@@ -377,7 +415,7 @@ function openReviewModal() {
     populateProfessorSelect(loadedCourse?.professors || []);
     if (!loadedCourse?.professors || loadedCourse.professors.length === 0) {
         setReviewFormStatus(
-            "A review requires a course instructor, and none are listed for this course yet.",
+            "No instructors are listed for this course yet. You can request a missing professor from the Professor dropdown above.",
             "error"
         );
         if (reviewSubmitBtn) reviewSubmitBtn.disabled = true;
@@ -408,6 +446,65 @@ function initReviewModal() {
     reviewCancelBtn?.addEventListener("click", closeReviewModal);
     reviewModal.addEventListener("click", (e) => {
         if (e.target === reviewModal) closeReviewModal();
+    });
+
+    reviewProfessorSelect?.addEventListener("change", () => {
+        const isRequest = reviewProfessorSelect.value === REQUEST_PROFESSOR_VALUE;
+        toggleInlineProfessorRequest(isRequest);
+    });
+
+    inlineProfBackBtn?.addEventListener("click", () => {
+        toggleInlineProfessorRequest(false);
+    });
+
+    inlineProfSubmitBtn?.addEventListener("click", async () => {
+        setInlineProfStatus("");
+        const professorName = inlineProfName?.value.trim() ?? "";
+        const reason = inlineProfReason?.value.trim() ?? "";
+
+        if (professorName.length < 2) {
+            setInlineProfStatus("Please enter a valid professor name (at least 2 characters).", "error");
+            inlineProfName?.focus();
+            return;
+        }
+
+        if (inlineProfSubmitBtn) {
+            inlineProfSubmitBtn.disabled = true;
+            inlineProfSubmitBtn.textContent = "Submitting...";
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/professor-requests`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    professor_name: professorName,
+                    department_id: loadedCourse?.department_id ?? null,
+                    course_id: Number(courseId),
+                    reason: reason || null,
+                }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to submit professor request.");
+            }
+
+            if (inlineProfName) inlineProfName.value = "";
+            if (inlineProfReason) inlineProfReason.value = "";
+            setInlineProfStatus(
+                `Request for "${data.professor_name || professorName}" sent to administrators for review!`,
+                "success"
+            );
+        } catch (error) {
+            setInlineProfStatus(error.message || "Unable to submit professor request.", "error");
+        } finally {
+            if (inlineProfSubmitBtn) {
+                inlineProfSubmitBtn.disabled = false;
+                inlineProfSubmitBtn.textContent = "Submit Professor Request";
+            }
+        }
     });
 
     document.addEventListener("keydown", (e) => {

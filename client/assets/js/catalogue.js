@@ -24,6 +24,19 @@ const requestFormError = document.querySelector("#request-form-error");
 const requestSubmitBtn = document.querySelector("#request-submit-btn");
 const requestConfirmationBanner = document.querySelector("#request-confirmation-banner");
 
+const requestProfBtn = document.querySelector("#request-professor-btn");
+const requestProfModal = document.querySelector("#request-professor-modal");
+const requestProfModalClose = document.querySelector("#request-prof-modal-close");
+const requestProfCancelBtn = document.querySelector("#request-prof-cancel-btn");
+const requestProfAuthCancelBtn = document.querySelector("#request-prof-auth-cancel");
+const requestProfAuthNotice = document.querySelector("#request-prof-auth-notice");
+const requestProfForm = document.querySelector("#request-professor-form");
+const reqProfName = document.querySelector("#req-prof-name");
+const reqProfDepartment = document.querySelector("#req-prof-department");
+const reqProfReason = document.querySelector("#req-prof-reason");
+const requestProfFormError = document.querySelector("#request-prof-form-error");
+const requestProfSubmitBtn = document.querySelector("#request-prof-submit-btn");
+
 // Load department and professor options
 async function loadFilters() {
     try {
@@ -50,6 +63,13 @@ async function loadFilters() {
                 requestOption.value = department.department_id;
                 requestOption.textContent = department.department_name;
                 reqDepartment.appendChild(requestOption);
+            }
+
+            if (reqProfDepartment) {
+                const profRequestOption = document.createElement("option");
+                profRequestOption.value = department.department_id;
+                profRequestOption.textContent = department.department_name;
+                reqProfDepartment.appendChild(profRequestOption);
             }
         });
 
@@ -327,6 +347,134 @@ if (requestForm) {
         }
     });
 }
+
+// ── Request Professor Modal ──────────────────────────────────────────────────
+
+function showProfRequestError(message) {
+    if (!requestProfFormError) return;
+    requestProfFormError.textContent = message;
+    requestProfFormError.hidden = false;
+}
+
+function clearProfRequestError() {
+    if (!requestProfFormError) return;
+    requestProfFormError.textContent = "";
+    requestProfFormError.hidden = true;
+}
+
+async function openProfRequestModal() {
+    if (!requestProfModal) return;
+
+    clearProfRequestError();
+    if (requestProfSubmitBtn) {
+        requestProfSubmitBtn.disabled = false;
+        requestProfSubmitBtn.textContent = "Submit Request";
+    }
+
+    const user = await getCurrentUser();
+    if (!user) {
+        if (requestProfAuthNotice) requestProfAuthNotice.hidden = false;
+        if (requestProfForm) requestProfForm.hidden = true;
+    } else {
+        if (requestProfAuthNotice) requestProfAuthNotice.hidden = true;
+        if (requestProfForm) requestProfForm.hidden = false;
+    }
+
+    requestProfModal.hidden = false;
+    if (user && reqProfName) {
+        reqProfName.focus();
+    }
+}
+
+function closeProfRequestModal() {
+    if (!requestProfModal) return;
+    requestProfModal.hidden = true;
+    clearProfRequestError();
+    if (requestProfForm) {
+        requestProfForm.reset();
+    }
+}
+
+function showProfConfirmationBanner(professorName) {
+    if (!requestConfirmationBanner) return;
+    requestConfirmationBanner.replaceChildren();
+
+    const text = document.createElement("span");
+    text.textContent = `Your request to add Professor "${professorName}" has been sent to the administration for review.`;
+
+    requestConfirmationBanner.append(text);
+    requestConfirmationBanner.hidden = false;
+}
+
+requestProfBtn?.addEventListener("click", openProfRequestModal);
+requestProfModalClose?.addEventListener("click", closeProfRequestModal);
+requestProfCancelBtn?.addEventListener("click", closeProfRequestModal);
+requestProfAuthCancelBtn?.addEventListener("click", closeProfRequestModal);
+
+requestProfModal?.addEventListener("click", (event) => {
+    if (event.target === requestProfModal) {
+        closeProfRequestModal();
+    }
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && requestProfModal && !requestProfModal.hidden) {
+        closeProfRequestModal();
+    }
+});
+
+requestProfForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearProfRequestError();
+
+    const professorName = reqProfName?.value.trim() ?? "";
+    const departmentId = reqProfDepartment?.value ?? "";
+    const reason = reqProfReason?.value.trim() ?? "";
+
+    if (professorName.length < 2) {
+        showProfRequestError("Please enter a valid professor name (at least 2 characters).");
+        reqProfName?.focus();
+        return;
+    }
+    if (!departmentId) {
+        showProfRequestError("Please select a department.");
+        reqProfDepartment?.focus();
+        return;
+    }
+
+    if (requestProfSubmitBtn) {
+        requestProfSubmitBtn.disabled = true;
+        requestProfSubmitBtn.textContent = "Submitting...";
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/professor-requests`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                professor_name: professorName,
+                department_id: Number(departmentId),
+                reason: reason || null,
+            }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to submit your professor request.");
+        }
+
+        closeProfRequestModal();
+        showProfConfirmationBanner(data.professor_name || professorName);
+    } catch (error) {
+        showProfRequestError(error.message || "Unable to submit your professor request.");
+    } finally {
+        if (requestProfSubmitBtn) {
+            requestProfSubmitBtn.disabled = false;
+            requestProfSubmitBtn.textContent = "Submit Request";
+        }
+    }
+});
 
 // Load filters and all courses when the page opens
 loadFilters();

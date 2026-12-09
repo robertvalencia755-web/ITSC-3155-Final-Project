@@ -99,6 +99,21 @@ export interface CourseRequestsTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+export interface ProfessorRequestsTable {
+  request_id: Generated<number>;
+  user_id: number;
+  department_id: number;
+  course_id: number | null;
+  professor_name: string;
+  reason: string | null;
+  status: ColumnType<CourseRequestStatus, CourseRequestStatus | undefined, CourseRequestStatus>;
+  reviewed_by: number | null;
+  reviewed_at: Date | null;
+  rejection_reason: string | null;
+  created_professor_id: number | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -110,4 +125,5 @@ export interface Database {
   professor_courses: ProfessorCoursesTable;
   reviews: ReviewsTable;
   course_requests: CourseRequestsTable;
+  professor_requests: ProfessorRequestsTable;
 }

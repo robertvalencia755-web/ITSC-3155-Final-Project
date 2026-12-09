@@ -848,7 +848,7 @@
           content.hidden = false;
 
           await runAction(async () => {
-              await Promise.all([loadUsers(), loadCourseRequests()]);
+              await Promise.all([loadUsers(), loadCourseRequests(), loadProfessorRequests()]);
           });
 
       } catch (error) {
@@ -860,5 +860,159 @@
   // Refresh controls.
   document.querySelector("#refresh-users")
       ?.addEventListener("click", () => runAction(loadUsers));
+
+  const profRequestsContainer = document.querySelector("#professor-requests-container");
+  const pendingProfRequestsCount = document.querySelector("#pending-prof-requests-count");
+  const profFeedbackBox = document.querySelector("#admin-prof-requests-feedback");
+
+  function showProfRequestFeedback(message, type) {
+      if (!profFeedbackBox) return;
+      profFeedbackBox.textContent = message;
+      profFeedbackBox.className = `admin-feedback ${type}`;
+      profFeedbackBox.hidden = false;
+  }
+
+  async function loadProfessorRequests() {
+      if (!profRequestsContainer) return;
+      try {
+          const response = await fetch(`${API_URL}/admin/professor-requests`, {
+              credentials: "include",
+          });
+          if (!response.ok) {
+              throw new Error("Failed to load professor requests.");
+          }
+          const requests = await response.json();
+          const pendingCount = requests.filter((r) => r.status === "Pending").length;
+          if (pendingProfRequestsCount) {
+              pendingProfRequestsCount.textContent = `${pendingCount} Pending`;
+          }
+          renderProfessorRequestsTable(requests);
+      } catch (error) {
+          profRequestsContainer.replaceChildren();
+          const p = document.createElement("p");
+          p.className = "empty-requests-state";
+          p.textContent = error.message || "Unable to load professor requests.";
+          profRequestsContainer.appendChild(p);
+      }
+  }
+
+  function renderProfessorRequestsTable(requests) {
+      if (!profRequestsContainer) return;
+      profRequestsContainer.replaceChildren();
+
+      if (!requests || requests.length === 0) {
+          const p = document.createElement("p");
+          p.className = "empty-requests-state";
+          p.textContent = "No professor requests submitted yet.";
+          profRequestsContainer.appendChild(p);
+          return;
+      }
+
+      const table = document.createElement("table");
+      table.className = "requests-table";
+
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["Professor Name", "Department", "Course", "Submitted By", "Date", "Status", "Actions"].forEach((label) => {
+          const th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = label;
+          headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      const tbody = document.createElement("tbody");
+      requests.forEach((reqItem) => {
+          const tr = document.createElement("tr");
+
+          const nameTd = document.createElement("td");
+          nameTd.dataset.label = "Professor Name";
+          nameTd.textContent = reqItem.professor_name;
+
+          const deptTd = document.createElement("td");
+          deptTd.dataset.label = "Department";
+          deptTd.textContent = reqItem.department_name;
+
+          const courseTd = document.createElement("td");
+          courseTd.dataset.label = "Course";
+          courseTd.textContent = reqItem.course_code ? `${reqItem.course_code}` : "—";
+
+          const studentTd = document.createElement("td");
+          studentTd.dataset.label = "Submitted By";
+          studentTd.textContent = reqItem.requester_username;
+
+          const dateTd = document.createElement("td");
+          dateTd.dataset.label = "Date";
+          dateTd.textContent = formatDate(reqItem.created_at);
+
+          const statusTd = document.createElement("td");
+          statusTd.dataset.label = "Status";
+          const badge = document.createElement("span");
+          badge.className = `status-badge status-${reqItem.status.toLowerCase()}`;
+          badge.textContent = reqItem.status;
+          statusTd.appendChild(badge);
+
+          const actionsTd = document.createElement("td");
+          actionsTd.dataset.label = "Actions";
+          if (reqItem.status === "Pending") {
+              const btnGroup = document.createElement("div");
+              btnGroup.className = "action-buttons";
+
+              const approveBtn = document.createElement("button");
+              approveBtn.type = "button";
+              approveBtn.className = "admin-btn admin-btn-approve";
+              approveBtn.textContent = "Approve";
+              approveBtn.addEventListener("click", async () => {
+                  try {
+                      const res = await fetch(`${API_URL}/admin/professor-requests/${reqItem.request_id}/approve`, {
+                          method: "POST",
+                          credentials: "include",
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok) throw new Error(data.error || "Unable to approve professor request.");
+                      showProfRequestFeedback(`Approved Professor "${reqItem.professor_name}".`, "success");
+                      await loadProfessorRequests();
+                  } catch (err) {
+                      showProfRequestFeedback(err.message, "error");
+                  }
+              });
+
+              const rejectBtn = document.createElement("button");
+              rejectBtn.type = "button";
+              rejectBtn.className = "admin-btn admin-btn-reject";
+              rejectBtn.textContent = "Reject";
+              rejectBtn.addEventListener("click", async () => {
+                  try {
+                      const res = await fetch(`${API_URL}/admin/professor-requests/${reqItem.request_id}/reject`, {
+                          method: "POST",
+                          credentials: "include",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ rejection_reason: null }),
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok) throw new Error(data.error || "Unable to reject professor request.");
+                      showProfRequestFeedback(`Rejected request for "${reqItem.professor_name}".`, "success");
+                      await loadProfessorRequests();
+                  } catch (err) {
+                      showProfRequestFeedback(err.message, "error");
+                  }
+              });
+
+              btnGroup.append(approveBtn, rejectBtn);
+              actionsTd.appendChild(btnGroup);
+          } else {
+              const doneText = document.createElement("span");
+              doneText.className = "code-muted";
+              doneText.textContent = "Reviewed";
+              actionsTd.appendChild(doneText);
+          }
+
+          tr.append(nameTd, deptTd, courseTd, studentTd, dateTd, statusTd, actionsTd);
+          tbody.appendChild(tr);
+      });
+
+      table.append(thead, tbody);
+      profRequestsContainer.appendChild(table);
+  }
 
   initializeAdmin();

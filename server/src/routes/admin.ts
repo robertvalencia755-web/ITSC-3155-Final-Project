@@ -383,4 +383,190 @@ router.post('/course-requests/:id/reject', async (req, res, next) => {
   }
 });
 
+// GET /api/admin/professor-requests?status=all|pending|approved|rejected
+router.get('/professor-requests', async (req, res, next) => {
+  const rawStatus =
+    typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : 'all';
+
+  if (rawStatus !== 'all' && !(rawStatus in STATUS_FILTER_MAP)) {
+    res.status(400).json({ error: 'Invalid status filter' });
+    return;
+  }
+
+  try {
+    let query = db
+      .selectFrom('professor_requests as pr')
+      .innerJoin('departments as d', 'd.department_id', 'pr.department_id')
+      .innerJoin('users as u', 'u.user_id', 'pr.user_id')
+      .leftJoin('courses as c', 'c.course_id', 'pr.course_id')
+      .leftJoin('users as rev', 'rev.user_id', 'pr.reviewed_by')
+      .select([
+        'pr.request_id',
+        'pr.user_id',
+        'u.username as requester_username',
+        'pr.department_id',
+        'd.department_name',
+        'pr.course_id',
+        'c.course_code',
+        'c.course_name',
+        'pr.professor_name',
+        'pr.reason',
+        'pr.status',
+        'pr.reviewed_by',
+        'rev.username as reviewer_username',
+        'pr.reviewed_at',
+        'pr.rejection_reason',
+        'pr.created_professor_id',
+        'pr.created_at',
+      ])
+      .orderBy('pr.created_at', 'desc')
+      .orderBy('pr.request_id', 'desc');
+
+    if (rawStatus !== 'all') {
+      query = query.where('pr.status', '=', STATUS_FILTER_MAP[rawStatus]);
+    }
+
+    res.json(await query.execute());
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/admin/professor-requests/:id/approve
+// Approves a pending professor request, creates the professor if needed, and links to course_id if specified.
+router.post('/professor-requests/:id/approve', async (req, res, next) => {
+  const requestId = parseId(req.params.id);
+  if (!requestId) {
+    res.status(400).json({ error: 'Request ID must be a positive integer' });
+    return;
+  }
+
+  try {
+    const result = await db.transaction().execute(async (trx) => {
+      const existing = await trx
+        .selectFrom('professor_requests')
+        .selectAll()
+        .where('request_id', '=', requestId)
+        .forUpdate()
+        .executeTakeFirst();
+
+      if (!existing) {
+        throw new RouteHttpError(404, 'Professor request not found');
+      }
+
+      if (existing.status !== 'Pending' || existing.created_professor_id !== null) {
+        throw new RouteHttpError(
+          409,
+          `This professor request has already been ${existing.status.toLowerCase()}`
+        );
+      }
+
+      let professor = await trx
+        .selectFrom('professors')
+        .selectAll()
+        .where('department_id', '=', existing.department_id)
+        .where('name', 'ilike', existing.professor_name.trim())
+        .executeTakeFirst();
+
+      if (!professor) {
+        professor = await trx
+          .insertInto('professors')
+          .values({
+            department_id: existing.department_id,
+            name: existing.professor_name.trim(),
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      }
+
+      if (existing.course_id !== null) {
+        await trx
+          .insertInto('professor_courses')
+          .values({
+            professor_id: professor.professor_id,
+            course_id: existing.course_id,
+          })
+          .onConflict((oc) => oc.columns(['professor_id', 'course_id']).doNothing())
+          .execute();
+      }
+
+      const updatedRequest = await trx
+        .updateTable('professor_requests')
+        .set({
+          status: 'Approved',
+          reviewed_by: req.user!.user_id,
+          reviewed_at: new Date(),
+          rejection_reason: null,
+          created_professor_id: professor.professor_id,
+        })
+        .where('request_id', '=', requestId)
+        .where('status', '=', 'Pending')
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return { request: updatedRequest, professor };
+    });
+
+    res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof RouteHttpError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+// POST /api/admin/professor-requests/:id/reject
+router.post('/professor-requests/:id/reject', async (req, res, next) => {
+  const requestId = parseId(req.params.id);
+  if (!requestId) {
+    res.status(400).json({ error: 'Request ID must be a positive integer' });
+    return;
+  }
+
+  const reasonCheck = validateRejectionReason(req.body?.rejection_reason);
+  if ('error' in reasonCheck) {
+    res.status(400).json({ error: reasonCheck.error });
+    return;
+  }
+
+  try {
+    const updatedRequest = await db
+      .updateTable('professor_requests')
+      .set({
+        status: 'Rejected',
+        reviewed_by: req.user!.user_id,
+        reviewed_at: new Date(),
+        rejection_reason: reasonCheck.value,
+      })
+      .where('request_id', '=', requestId)
+      .where('status', '=', 'Pending')
+      .returningAll()
+      .executeTakeFirst();
+
+    if (!updatedRequest) {
+      const existing = await db
+        .selectFrom('professor_requests')
+        .select(['request_id', 'status'])
+        .where('request_id', '=', requestId)
+        .executeTakeFirst();
+
+      if (!existing) {
+        res.status(404).json({ error: 'Professor request not found' });
+        return;
+      }
+
+      res.status(409).json({
+        error: `This professor request has already been ${existing.status.toLowerCase()}`,
+      });
+      return;
+    }
+
+    res.status(200).json({ request: updatedRequest });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;

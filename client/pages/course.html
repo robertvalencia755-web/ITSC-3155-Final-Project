@@ -105,8 +105,28 @@
                     </div>
                 </div>
 
-                <div class="review-form-group">
-                    <label>Overall Rating (1–5 Stars)</label>
+                <div id="inline-prof-request" class="inline-prof-request" hidden>
+                    <p class="inline-prof-note">
+                        Don't see your professor listed for this course? Request to have them added for administrator review.
+                    </p>
+                    <div class="review-form-group">
+                        <label for="inline-prof-name">Professor Name</label>
+                        <input type="text" id="inline-prof-name" maxlength="150" placeholder="e.g., Dr. Ada Lovelace">
+                    </div>
+                    <div class="review-form-group">
+                        <label for="inline-prof-reason">Reason / Details (Optional)</label>
+                        <textarea id="inline-prof-reason" rows="2" maxlength="1000" placeholder="e.g., Teaching Fall 2026 section"></textarea>
+                    </div>
+                    <div class="review-form-status" id="inline-prof-status" role="alert"></div>
+                    <div class="review-modal-actions">
+                        <button type="button" class="review-cancel-btn" id="inline-prof-back-btn">Back to Review</button>
+                        <button type="button" class="review-submit-btn" id="inline-prof-submit-btn">Submit Professor Request</button>
+                    </div>
+                </div>
+
+                <div id="review-form-fields">
+                    <div class="review-form-group">
+                        <label>Overall Rating (1–5 Stars)</label>
                     <div class="star-rating-picker" id="review-overall-picker" role="radiogroup" aria-label="Overall rating">
                         <button type="button" class="star-btn" data-value="1" aria-label="1 star">★</button>
                         <button type="button" class="star-btn" data-value="2" aria-label="2 stars">★</button>
@@ -174,9 +194,10 @@
 
                 <div class="review-form-status" id="review-form-status" role="alert"></div>
 
-                <div class="review-modal-actions">
+                <div class="review-modal-actions" id="review-main-actions">
                     <button type="button" class="review-cancel-btn" id="review-cancel-btn">Cancel</button>
                     <button type="submit" class="review-submit-btn" id="review-submit-btn">Submit Review</button>
+                </div>
                 </div>
             </form>
         </div>

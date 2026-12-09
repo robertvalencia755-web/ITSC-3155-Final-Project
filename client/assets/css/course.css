@@ -354,6 +354,7 @@ main {
 }
 
 .review-form-group select,
+.review-form-group input[type="text"],
 .review-form-group input[type="number"],
 .review-form-group textarea {
     font-family: inherit;
@@ -366,10 +367,26 @@ main {
 }
 
 .review-form-group select:focus,
+.review-form-group input[type="text"]:focus,
 .review-form-group input[type="number"]:focus,
 .review-form-group textarea:focus {
     outline: none;
     border-color: #005035;
+}
+
+.inline-prof-request {
+    background-color: #f4f6f5;
+    border: 1px solid #d9e5df;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.inline-prof-note {
+    font-size: 13px;
+    color: #444444;
+    margin: 0 0 12px;
+    line-height: 1.45;
 }
 
 .semester-inputs {
