@@ -3,7 +3,6 @@ import { db } from '../db/database.js';
 import {
   isValidGrade,
   isValidID,
-  isValidIsAnonymous,
   isValidRating,
   isValidReviewText,
   isValidSemester,
@@ -42,7 +41,6 @@ router.post('/', requireAuth, async (req, res) => {
     skills: body.skills ?? null,
     time_commitment: body.time_commitment ?? null,
     review_text: body.review_text ?? null,
-    is_anonymous: body.is_anonymous,
   };
 
   if (
@@ -103,7 +101,6 @@ router.post('/', requireAuth, async (req, res) => {
           skills: review.skills as string[] | null,
           time_commitment: review.time_commitment as number | null,
           review_text: review.review_text as string | null,
-          is_anonymous: Boolean(review.is_anonymous),
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -140,7 +137,6 @@ router.patch('/:id', requireAuth, async (req, res) => {
     skills?: string[] | null;
     time_commitment?: number | null;
     review_text?: string | null;
-    is_anonymous?: boolean;
   } = {};
 
   if (body.professor_id !== undefined) {
@@ -229,14 +225,6 @@ router.patch('/:id', requireAuth, async (req, res) => {
       return;
     }
     updates.review_text = typeof body.review_text === 'string' ? body.review_text.trim() : null;
-  }
-
-  if (body.is_anonymous !== undefined) {
-    if (!isValidIsAnonymous(body.is_anonymous)) {
-      res.status(400).json({ error: 'is_anonymous must be a boolean' });
-      return;
-    }
-    updates.is_anonymous = body.is_anonymous;
   }
 
   if (Object.keys(updates).length === 0) {

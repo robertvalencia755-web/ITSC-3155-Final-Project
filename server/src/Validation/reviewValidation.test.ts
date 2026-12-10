@@ -11,7 +11,6 @@ import {
   isValidTextbookUsed,
   isValidTimeCommitment,
   isValidReviewText,
-  isValidIsAnonymous,
   validateReview
 } from './reviewValidation.js';
 
@@ -412,28 +411,6 @@ describe('validateReview', () => {
     expect(validateReview({
       ...validReview,
       course_id: undefined
-    })).toBe(false);
-  });
-
-  it('accepts valid boolean is_anonymous values and rejects non-boolean values', () => {
-    expect(isValidIsAnonymous(true)).toBe(true);
-    expect(isValidIsAnonymous(false)).toBe(true);
-    expect(isValidIsAnonymous('true')).toBe(false);
-    expect(isValidIsAnonymous(null)).toBe(false);
-
-    expect(validateReview({
-      ...validReview,
-      is_anonymous: true
-    })).toBe(true);
-
-    expect(validateReview({
-      ...validReview,
-      is_anonymous: false
-    })).toBe(true);
-
-    expect(validateReview({
-      ...validReview,
-      is_anonymous: 'yes'
     })).toBe(false);
   });
 });

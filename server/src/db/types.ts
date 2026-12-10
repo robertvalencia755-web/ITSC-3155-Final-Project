@@ -70,7 +70,6 @@ export interface ReviewsTable {
   time_commitment: number | null;
   usefulness: number;
   review_text: string | null;
-  is_anonymous: Generated<boolean>;
 }
 
 export interface PasswordResetTokensTable {
