@@ -266,63 +266,6 @@ a {
     font-size: 20px;
 }
 
-/* FOOTER */
-
-.footer {
-    background: var(--white);
-    color: var(--green);
-    padding: 20px 4% 15px;
-    border-top: 2px solid var(--green);
-}
-
-.footer-content {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
-    gap: 40px;
-    padding-bottom: 25px;
-}
-
-.footer-brand h3 {
-    font-size: 26px;
-    margin: 0 0 12px;
-}
-
-.footer-brand p {
-    font-size: 19px;
-    margin: 0;
-}
-
-.footer-links {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.footer-links h4 {
-    margin: 0;
-    font-size: 20px;
-}
-
-.footer-links a {
-    color: var(--green);
-    font-size: 18px;
-}
-
-.footer-links a:hover {
-    color: var(--gold);
-    text-decoration: underline;
-}
-
-.footer-bottom {
-    border-top: 1px solid #dce4e0;
-    padding-top: 12px;
-}
-
-.footer-bottom p {
-    margin: 0;
-    font-size: 15px;
-    color: var(--muted-text);
-}
 
 /* RESPONSIVE LAYOUT */
 
@@ -344,11 +287,6 @@ a {
 
     .about-hero h1 {
         font-size: 38px;
-    }
-
-    .footer-content {
-        grid-template-columns: 1fr;
-        gap: 25px;
     }
 }
 
