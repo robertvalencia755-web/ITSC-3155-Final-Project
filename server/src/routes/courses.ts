@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from '../db/database.js';
-import { parseId, reviewStats, sanitizeReviewForViewer, searchPattern } from './helpers.js';
+import { parseId, reviewStats, searchPattern } from './helpers.js';
 import { CourseServiceError, createCourseRecord } from '../services/courseService.js';
 import { requireAdmin } from '../auth/session.js';
 import {
@@ -376,8 +376,7 @@ router.get('/:id/reviews', async (req, res) => {
       query = query.where('r.professor_id', '=', professorId);
     }
 
-    const reviews = await query.execute();
-    res.json(reviews.map((review) => sanitizeReviewForViewer(review, req.user)));
+    res.json(await query.execute());
   } catch (error) {
     console.error('Failed to fetch course reviews:', error);
     res.status(500).json({ error: 'Failed to fetch course reviews' });
